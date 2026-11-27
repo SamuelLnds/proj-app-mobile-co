@@ -68,3 +68,4 @@ Ce dossier trace **les études menées, les comparaisons, les choix et leur just
 | [D035](decisions/D035-signature-des-certificats-par-l-api.md) | Signature des certificats des objets par l'API (`@peculiar/x509`), base de données comme référence, seconde demande refusée | 2026-11-27 | Proposée |
 | [D036](decisions/D036-suppression-compte-par-anonymisation.md) | Suppression d'un compte par anonymisation, pour garder l'auteur des consignes | 2026-11-27 | Proposée |
 | [D037](decisions/D037-flux-evenements-sse.md) | Flux temps réel par Server-Sent Events, qui signale les changements à l'app (bonus #60) | 2026-11-27 | Proposée |
+| [D038](decisions/D038-rotation-des-panneaux.md) | Rotation des panneaux : un suiveur d'un axe sur l'objet du site, commande d'orientation séparée de la consigne (bonus #59) | 2026-11-27 | Proposée |

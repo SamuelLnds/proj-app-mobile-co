@@ -72,7 +72,7 @@ flowchart LR
 | UC13 | Signaler sa présence | Objet | Statut `online` à la connexion, `offline` via le Last Will | Socle |
 | UC14 | Publier les mesures des panneaux | Simulateur | Toutes les 10 s par panneau ; un code inconnu crée un panneau non positionné | Socle |
 | UC15 | Consulter la vue 3D | Lecteur | Panneaux en 3D colorés par statut | Bonus |
-| UC16 | Piloter l'orientation des panneaux | Exploitant | Mode automatique ou position de sécurité du tracker | Bonus |
+| UC16 | Piloter l'orientation des panneaux | Exploitant | Suivi du soleil ou position de sécurité du suiveur, confirmé par l'objet (#59, [D038](../journal/decisions/D038-rotation-des-panneaux.md)) | Bonus |
 | UC17 | Positionner ou corriger un panneau | Exploitant | Placer un panneau détecté à la position GPS du téléphone, corriger son nom ou sa puissance, le supprimer | Socle |
 | UC18 | Ajouter un panneau sur le terrain | Exploitant | Scanner le QR code d'un panneau, capter la position, enregistrer | Bonus |
 | UC19 | S'enrôler | Objet | Demander un certificat client au démarrage, sans secret dans le code ([D027](../journal/decisions/D027-certificat-objet-et-enrolement.md)) | Socle |
@@ -527,6 +527,43 @@ sequenceDiagram
 
 Le panneau publiera ensuite ses mesures sous son code : l'API les rattache à ce panneau, sans en créer un nouveau.
 
+### 4.10 Position de sécurité des panneaux (UC16, bonus #59)
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor E as Exploitant
+  participant App as App mobile
+  participant API as API
+  participant DB as Base
+  participant B as Broker Mosquitto
+  participant D as Objet ESP32
+
+  E->>App: Pilotage, « Position de sécurité »
+  App->>API: POST /sites/{id}/tracker-commands { mode: stow }
+  API->>API: Vérification JWT, rôle operator
+  API->>DB: Objet du site en ligne ?
+  alt Objet hors ligne
+    API-->>App: 409 DEVICE_OFFLINE
+  else Objet en ligne
+    API->>DB: INSERT tracker_commands (status sent)
+    API->>B: PUBLISH solar/SITE01/tracker/command (QoS 1, retained)
+    API-->>App: 202 tracker command
+    B->>D: Commande
+    D->>D: Mode stow, servomoteur à 0°
+    D->>B: PUBLISH solar/SITE01/tracker/state (commandId, stow, angle 0, retained)
+    B->>API: État du suiveur
+    API->>DB: UPDATE tracker_commands (status applied, responded_at)
+    loop Toutes les 2 s tant que la commande est sent (60 s au plus)
+      App->>API: GET /sites/{id}
+      API-->>App: commande en vigueur et état du suiveur
+    end
+    App-->>E: « Position de sécurité confirmée par l'objet »
+  end
+```
+
+Sans état portant son identifiant après 30 s (`TRACKER_RESPONSE_TIMEOUT_S`), la commande passe à `no_response` ; l'objet l'appliquera à son retour (message retained).
+
 ### 4.8 Marquer une alerte comme lue (UC09)
 
 ```mermaid
@@ -579,6 +616,19 @@ stateDiagram-v2
 Le statut d'une consigne reflète **la première réponse** de l'objet. Ce qui se passe ensuite (par exemple la batterie qui devient pleine une heure plus tard) n'est pas reporté sur la consigne : c'est visible dans l'**état appliqué courant** du site, affiché sur l'écran Pilotage.
 
 Une réponse est rattachée à une consigne par son identifiant (`setpointId`). Une réponse dont l'identifiant ne correspond pas à la consigne en vigueur met à jour l'état appliqué courant, mais pas le statut des consignes.
+
+### 5.5 Commande d'orientation (`tracker_command_status`, bonus #59)
+
+```mermaid
+stateDiagram-v2
+  [*] --> sent : création par l'API
+  sent --> applied : état reçu avec son identifiant, dans le mode demandé (et à 0° pour stow)
+  sent --> no_response : aucun état après 30 s
+  no_response --> applied : confirmation tardive
+  applied --> [*]
+```
+
+Seule la commande en vigueur (la plus récente du site) peut être confirmée. L'objet accepte toute commande lisible : il n'y a pas d'état `rejected`. Une commande illisible est ignorée par l'objet et finit en `no_response`. Une commande sans réponse ne crée pas d'alerte ([D038](../journal/decisions/D038-rotation-des-panneaux.md)) : le résultat s'affiche sur l'écran Pilotage.
 
 ### 5.2 Objet (`device_status`)
 
@@ -712,3 +762,42 @@ flowchart TD
 | Restitution avec batterie > 20 % | `applied` | `null` | `null` |
 
 Quand la production est nulle (nuit), la part demandée est considérée comme appliquée : la répartition est respectée, les flux sont simplement à zéro.
+
+## 8. Algorithme du suiveur (bonus #59)
+
+Un seul suiveur d'un axe (est-ouest) oriente tout le parc ([D038](../journal/decisions/D038-rotation-des-panneaux.md)) : un servomoteur et deux photorésistances, l'une tournée vers l'est, l'autre vers l'ouest. L'angle va de −60° (vers l'est) à +60° (vers l'ouest) ; 0° correspond aux panneaux à plat. Le calcul se fait **à chaque tick de pilotage** (1 s), après celui de la batterie. Il est implémenté à l'identique dans le firmware (`include/tracker.h`) et dans le simulateur (`src/device/tracker.ts`), comparés par un test.
+
+```mermaid
+flowchart TD
+  start(["Tick (1 s)"]) --> mode{"Mode ?"}
+  mode -- stow --> flat["angle = 0°"]
+  mode -- tracking --> light["E = éclairement est, W = éclairement ouest (lux)"]
+  light --> night{"E + W > 0 ?"}
+  night -- non --> hold["angle inchangé (nuit)"]
+  night -- oui --> diff["d = (W − E) / (E + W)"]
+  diff --> cmp{"d ?"}
+  cmp -- "d > 0,05" --> west["angle + 1°"]
+  cmp -- "d < −0,05" --> east["angle − 1°"]
+  cmp -- "sinon" --> hold
+  west --> clamp["angle borné entre −60° et +60°"]
+  east --> clamp
+  flat --> report
+  hold --> report
+  clamp --> report{"Écart d'au moins 5° avec le dernier angle publié ?"}
+  report -- oui --> publish["Publier l'état du suiveur (retained)"]
+  report -- non --> finish(["Fin du tick"])
+  publish --> finish
+```
+
+| Paramètre | Constante | Valeur |
+|---|---|---|
+| Angle maximal, de part et d'autre | `TRACKER_MAX_ANGLE_DEG` | 60° |
+| Angle de la position de sécurité | `TRACKER_STOW_ANGLE_DEG` | 0° |
+| Pas par tick | `TRACKER_STEP_DEG` | 1° |
+| Zone morte de l'écart relatif d'éclairement | `TRACKER_LIGHT_DEADBAND` | 0,05 |
+| Écart d'angle qui déclenche une publication | `TRACKER_REPORT_STEP_DEG` | 5° |
+| Délai de confirmation par l'objet | `TRACKER_RESPONSE_TIMEOUT_S` | 30 s |
+
+**À la réception d'une commande lisible**, l'objet adopte le mode et l'identifiant, applique aussitôt l'angle (0° pour `stow` ; en `tracking`, l'angle courant, qui évolue ensuite d'un degré par tick), puis publie l'état du suiveur sans attendre le tick. Une commande retained reçue de nouveau après une reconnexion est traitée de la même façon : l'API ignore une confirmation déjà enregistrée.
+
+Dans le simulateur, l'éclairement des deux photorésistances est déduit de la position simulée du soleil : le soleil se lève à l'est (−90°) à 6 h et se couche à l'ouest (+90°) à 20 h. Pour un écart `δ` entre l'angle du soleil et celui des panneaux, borné à ±90°, et un éclairement total `L` (ensoleillement × 100 lux par W/m²), `E = L × (1 − sin δ) / 2` et `W = L × (1 + sin δ) / 2`. Dans Wokwi, les deux photorésistances se règlent à la main.
