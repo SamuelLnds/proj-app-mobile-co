@@ -1070,9 +1070,9 @@ M2 (données) et M8 (interface) avancent en parallèle après le socle ; M3 et M
 
 **Critères d'acceptation :**
 - [x] `GET https://<domaine>/v1/health` renvoie 200 depuis un réseau extérieur.
-- [ ] L'ESP32 de Wokwi se connecte au broker du VPS sans tunnel.
+- [x] L'ESP32 de Wokwi se connecte au broker du VPS sans tunnel.
 - [x] Les ports 1883, 3000 et 5432 ne répondent pas depuis l'extérieur.
-- [ ] L'API du VPS peut joindre le service Expo (sortie HTTPS) : une alerte arrive sur le téléphone de test.
+- [x] L'API du VPS peut joindre le service Expo (sortie HTTPS) : une alerte arrive sur le téléphone de test.
 - [x] La procédure de déploiement est documentée.
 
 **Dépend de :** M5 terminé
