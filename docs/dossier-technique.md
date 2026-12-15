@@ -13,7 +13,7 @@ pnpm perf:report -- --from 2026-11-27T10:00:00Z --to 2026-11-27T11:00:00Z --log 
 ```
 
 - `--from`, `--to` : période étudiée (ISO 8601) ; par défaut, les dernières 24 heures.
-- `--log` (facultatif) : journal de l'API au format JSON, pour les temps de réponse. Fastify écrit du JSON hors développement : lancer l'API avec `NODE_ENV=production` et rediriger sa sortie, par exemple `$env:NODE_ENV="production"; pnpm --filter api dev > api.log`. Sur le VPS (#54), le journal du conteneur de l'API (`docker compose logs api`) convient tel quel.
+- `--log` (facultatif) : journal de l'API au format JSON, pour les temps de réponse. Fastify écrit du JSON hors développement : lancer l'API avec `NODE_ENV=production` et rediriger sa sortie, par exemple `$env:NODE_ENV="production"; pnpm --filter api dev > api.log`. Sur le VPS (#54), l'API tourne sous systemd et son journal convient tel quel : `journalctl -u solar-api --since "2026-12-15 10:00" -o cat > /tmp/api.log`, puis `node infra/perf/report.mjs ... --log /tmp/api.log` depuis `/opt/solar`.
 
 La commande exécute [`infra/perf/indicators.sql`](../infra/perf/indicators.sql) avec `psql` dans le conteneur de la base (lecture seule), puis lit le journal avec [`infra/perf/report.mjs`](../infra/perf/report.mjs). Elle n'affiche aucun secret.
 
@@ -41,6 +41,22 @@ Session locale du 27 novembre 2026 (poste de développement Windows, Docker Desk
 | Latence des consignes | aucune consigne sur la période | moins de 30 s |
 
 **Limites** : cette session est courte et locale. Les valeurs à présenter seront celles d'une session de démonstration sur le VPS (#54), avec l'ESP32 de Wokwi et des consignes envoyées depuis l'app, recalculées par la même commande. Avec Wokwi, l'écart entre mesures du site sera plus grand que 5 s : l'ESP32 est simulé plus lentement que le temps réel (environ 50 %, voir le README du firmware).
+
+Session sur le VPS du 15 décembre 2026, de 10 h à 15 h (heure de Paris) : API, base et broker déployés (#54), objet du site joué d'abord par le simulateur, puis par l'ESP32 de Wokwi à partir de 14 h 22, app installée depuis l'APK `preview`.
+
+| Indicateur | Valeur | Attendu |
+|---|---|---|
+| Latence des consignes | 2 consignes appliquées, 0,01 s chacune (objet joué par le simulateur, sur la même machine que l'API) | moins de 30 s |
+| Écart entre mesures du site | 5,01 s en médiane, 5,03 s au 95e centile ; 10 % de mesures manquantes, dues aux bascules entre simulateur et ESP32 et aux redémarrages de Wokwi (écart maximal 309 s) | 5 s |
+| Écart entre mesures des panneaux | 10,00 s en médiane, 10,01 s au 95e centile, 1,6 % manquantes (20 panneaux, 25 600 mesures) | 10 s |
+| Détection d'un objet hors ligne | 3,9 s et 2,2 s : arrêt de Wokwi, signalé aussitôt par le message de dernière volonté (Last Will) du broker, sans attendre les 60 s de silence | moins de 70 s |
+| Commande d'orientation (bonus #59) | 85 s pour l'ESP32 de Wokwi, passée par `no_response` au bout de 30 s : la boucle du firmware est ralentie par Wokwi et par la vérification de son certificat | |
+| Temps de réponse de l'API | médiane de 4,7 à 12 ms et 95e centile sous 71 ms pour les lectures (`GET /v1/sites/{id}` 10,2 ms et 70,5 ms ; `GET /v1/sites/{id}/panels` 29,4 ms et 52,8 ms) ; `POST /v1/auth/login` 194 ms en médiane (hachage argon2id, voulu lent) ; `POST /v1/enrollments/{id}/accept` 284 ms en médiane (signature du certificat et rechargement du broker) | |
+| Volume | `panel_measurements` 25 600 lignes, 3,7 MB ; `site_measurements` 2 338 lignes, 808 kB | |
+
+Le journal montre aussi des requêtes de robots à la recherche de fichiers sensibles (`/.env`, `/.git/HEAD`, `/backup.sql`…) : toutes reçoivent une 404 en moins de 2 ms, l'API ne servant aucun fichier.
+
+**Reste à mesurer** : une consigne envoyée depuis l'app à l'ESP32 de Wokwi pendant la démonstration (#56), pour une latence de bout en bout avec le vrai objet.
 
 ### Côté app : interrogations de l'API
 
