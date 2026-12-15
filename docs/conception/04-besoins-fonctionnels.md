@@ -188,6 +188,7 @@ M2 (données) et M8 (interface) avancent en parallèle après le socle ; M3 et M
 | #126 | Enrôlement : durées de certificat de 8 h, 24 h et une semaine | M9 | mobile, api, contracts |
 | #127 | Mobile : le geste de rafraîchissement met à jour toutes les données de l'écran | M3 | mobile |
 | #140 | Mobile : l'ouverture de la vue 3D fait planter l'app | Bonus | mobile |
+| #141 | Design : logo et icône de l'app | Livraison | design, mobile |
 
 ---
 
@@ -511,8 +512,8 @@ M2 (données) et M8 (interface) avancent en parallèle après le socle ; M3 et M
 - Reconnexion automatique (WiFi et MQTT).
 
 **Critères d'acceptation :**
-- [ ] Le statut `online` apparaît sur le broker au démarrage (vérifié avec un client MQTT).
-- [ ] L'arrêt brutal de la simulation fait apparaître `offline`.
+- [x] Le statut `online` apparaît sur le broker au démarrage (vérifié avec un client MQTT) : vérifié le 15 décembre sur le VPS, l'API (abonnée au broker) passe l'objet « en ligne » à la connexion de l'ESP32 de Wokwi.
+- [x] L'arrêt brutal de la simulation fait apparaître `offline` : vérifié le 15 décembre, alerte `device_offline` ouverte 2 à 4 s après l'arrêt de Wokwi, notification reçue sur le téléphone.
 - [ ] Une coupure puis un retour du réseau rétablissent la connexion sans redémarrage.
 
 **Dépend de :** #11, #19, #65 · **Références :** [Cartographie, section 6](03-cartographie-technique.md)
@@ -786,7 +787,7 @@ M2 (données) et M8 (interface) avancent en parallèle après le socle ; M3 et M
 
 **Critères d'acceptation :**
 - [ ] Chaque ligne du tableau « statut renvoyé » de la section 7 est vérifiée dans Wokwi (scénario documenté dans la pull request).
-- [ ] La fonction de calcul est séparée des entrées-sorties, pour pouvoir être testée.
+- [x] La fonction de calcul est séparée des entrées-sorties, pour pouvoir être testée : `applyControl` dans `include/control.h`, sans entrée-sortie, testé sur le poste par `test/control/` contre l'algorithme du simulateur.
 
 **Dépend de :** #38 · **Références :** [UML, section 7](02-uml.md)
 
@@ -1300,6 +1301,26 @@ Issues ajoutées le 6 novembre 2026 suite à la décision [D020](../journal/deci
 - [ ] `adb logcat -b crash` ne montre plus d'erreur pour `fr.solar.mobile` après ouverture de la vue 3D.
 
 **Dépend de :** — · **Références :** [#58](#58--bonus--vue-3d-du-parc), [D013](../journal/decisions/D013-vue-3d-bonus.md)
+
+### #141 · Design : logo et icône de l'app
+
+**Labels :** `type:design`, `area:mobile`, `priority:core`
+
+**Contexte :** l'app porte encore les images du modèle Expo (`apps/mobile/assets/images/`) : l'icône sur le téléphone, l'écran de démarrage et l'icône adaptative Android montrent le logo d'Expo. Pour la livraison et la soutenance, l'app a besoin de sa propre identité, cohérente avec la charte.
+
+**À faire :**
+- Proposer deux ou trois pistes de logo (par exemple un panneau incliné sous un soleil, ou un soleil stylisé avec un éclair) à partir des couleurs et de la typographie de la charte, et en choisir une en binôme.
+- Décrire le logo retenu dans la charte graphique (construction, couleurs, zone de protection, usages interdits) et garder sa source vectorielle (SVG) dans le dépôt.
+- Produire les images attendues par Expo : `icon.png` (1024 × 1024), icône adaptative Android (avant-plan, arrière-plan, monochrome), `splash-icon.png` et `favicon.png`, puis les brancher dans `app.config.ts` si leurs noms changent.
+- Fiche de décision si le choix engage l'identité du projet.
+
+**Critères d'acceptation :**
+- [ ] La charte graphique décrit le logo et ses déclinaisons ; la source SVG est versionnée.
+- [ ] Plus aucune image du modèle Expo dans `apps/mobile/assets/images/`.
+- [ ] Sur le téléphone (APK `preview` reconstruit), l'icône, l'icône adaptative (masques rond et carré) et l'écran de démarrage montrent le logo, lisible en thème clair et sombre.
+- [ ] L'icône reste reconnaissable à petite taille (48 px) et en monochrome (icônes à thème d'Android 13+).
+
+**Dépend de :** — · **Références :** [Charte graphique](05-charte-graphique.md)
 
 ## 11. Ajouts suite au changement de broker
 
