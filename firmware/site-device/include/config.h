@@ -85,10 +85,15 @@ constexpr int MQTT_SOCKET_TIMEOUT_S = 10;
 constexpr unsigned long NTP_RESYNC_INTERVAL_MS = 60000;
 
 // Enrôlement (D027) : nouvel essai d'une demande refusée par l'API (autre demande en attente, API
-// injoignable), contrôle du certificat une fois connecté (une révocation ne coupe pas la connexion),
-// refus de connexion du broker avant de vérifier le certificat auprès de l'API, délai d'une requête HTTP.
+// injoignable), contrôle de secours du certificat une fois connecté (une révocation ne coupe pas la
+// connexion), refus de connexion du broker avant de vérifier le certificat auprès de l'API, délai
+// d'une requête HTTP.
+// Le contrôle se fait d'abord sur événement (MQTT_FAILURES_BEFORE_CHECK refus du broker). La période
+// ci-dessous n'est qu'un filet de secours : chaque contrôle ouvre une connexion TLS que l'ESP32 émulé
+// par Wokwi met plus de 30 s à calculer, boucle bloquée (D039). 1 h ; Wokwi tourne à environ la
+// moitié du temps réel, soit environ 2 h réelles. Un objet révoqué n'a de toute façon plus de droits.
 constexpr unsigned long ENROLLMENT_RETRY_MS = 15000;
-constexpr unsigned long CERTIFICATE_CHECK_PERIOD_MS = 30000;
+constexpr unsigned long CERTIFICATE_CHECK_PERIOD_MS = 3600000;
 constexpr int MQTT_FAILURES_BEFORE_CHECK = 3;
 constexpr uint16_t ENROLLMENT_HTTP_TIMEOUT_MS = 8000;
 
