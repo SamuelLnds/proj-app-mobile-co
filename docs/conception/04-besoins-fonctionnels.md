@@ -187,6 +187,7 @@ M2 (données) et M8 (interface) avancent en parallèle après le socle ; M3 et M
 | #111 | Mobile : suspendre les rafraîchissements en arrière-plan | M3 | mobile |
 | #126 | Enrôlement : durées de certificat de 8 h, 24 h et une semaine | M9 | mobile, api, contracts |
 | #127 | Mobile : le geste de rafraîchissement met à jour toutes les données de l'écran | M3 | mobile |
+| #140 | Mobile : l'ouverture de la vue 3D fait planter l'app | Bonus | mobile |
 
 ---
 
@@ -1280,6 +1281,25 @@ Issues ajoutées le 6 novembre 2026 suite à la décision [D020](../journal/deci
 - [ ] Vérifié sur le téléphone : accepter un certificat puis tirer vers le bas fait passer l'objet « en ligne » aussitôt.
 
 **Références :** [Cartographie, section 5.3](03-cartographie-technique.md)
+
+### #140 · Mobile : l'ouverture de la vue 3D fait planter l'app
+
+**Labels :** `bug`, `area:mobile`, `priority:bonus`
+
+**Contexte :** ouvrir la vue 3D ferme l'app sur le téléphone (APK `preview` du 15 décembre, six plantages relevés par `adb logcat` entre 11 h et 14 h). Le journal donne `TypeError: undefined is not a function` au chargement du module de la scène. Une fois la pile traduite avec la carte des sources d'un bundle reconstruit, la chaîne est : `Park3DScene.tsx` → `@react-three/fiber/native` (version CommonJS) → `require('three')` → `three/build/three.cjs`. Depuis la version 0.187, ce fichier n'est plus qu'une passerelle obsolète : sa première instruction est `process.emitWarning(...)`, fonction qui existe sous Node (les tests passent) mais pas dans React Native. Le `SceneBoundary` de `Park3D.tsx` ne protège pas : en production, Metro signale toute erreur levée à l'initialisation d'un module comme fatale avant que React puisse l'intercepter.
+
+**À faire :**
+- Faire résoudre `three` vers sa version ES (`build/three.module.js`) dans le bundle de l'app : `resolveRequest` dans un `metro.config.js`, ou autre solution équivalente sans polyfill global. Autre piste si elle suffit : revenir à une version de `three` dont la version CommonJS est complète, et la figer.
+- Ajouter un test qui échoue si le bundle Android contient encore `three.cjs` (ou `process.emitWarning`).
+- Mettre à jour la cartographie (arborescence et dépendances) si un `metro.config.js` est ajouté ou si la version de `three` change, et compléter le suivi de [D013](../journal/decisions/D013-vue-3d-bonus.md).
+- Reconstruire l'APK `preview` et vérifier la vue 3D sur le téléphone.
+
+**Critères d'acceptation :**
+- [ ] Le bundle Android ne charge plus `three.cjs` (test).
+- [ ] Sur le téléphone, la vue 3D s'ouvre avec les 20 panneaux, sans plantage, et l'appui sur un panneau ouvre son détail.
+- [ ] `adb logcat -b crash` ne montre plus d'erreur pour `fr.solar.mobile` après ouverture de la vue 3D.
+
+**Dépend de :** — · **Références :** [#58](#58--bonus--vue-3d-du-parc), [D013](../journal/decisions/D013-vue-3d-bonus.md)
 
 ## 11. Ajouts suite au changement de broker
 
