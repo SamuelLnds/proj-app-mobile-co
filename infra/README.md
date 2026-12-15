@@ -84,6 +84,11 @@ Toutes les commandes en `root` dans `/opt/solar`, celles du dépôt exécutées 
 6. **HTTPS** : copier `infra/vps/Caddyfile` dans `/etc/caddy/Caddyfile`, déclarer le domaine dans `/etc/systemd/system/caddy.service.d/solar.conf` (`[Service]` puis `Environment=SOLAR_DOMAIN=<domaine>`), puis `systemctl daemon-reload && systemctl restart caddy`.
 7. **Vérifier** : `curl https://<domaine>/v1/health` renvoie 200 depuis un autre réseau.
 
+**Simulateur sur le VPS.** Les panneaux suivent l'ensoleillement mesuré par l'objet du site : sans objet connecté, ils ne publient rien. Deux modes, dans `tools/simulator/.env` du serveur, puis `systemctl restart solar-simulator` :
+
+- **Sans ESP32** : `SIMULATE_DEVICE=true` et `DEVICE_MQTT_URL=mqtts://localhost:8081`. Le simulateur joue aussi l'objet du site : il s'enrôle comme l'ESP32. L'empreinte s'affiche dans `journalctl -u solar-simulator -f` ; elle est à comparer puis à accepter dans l'app. Chaque redémarrage crée une nouvelle demande.
+- **Avec l'ESP32 de Wokwi** : `SIMULATE_DEVICE=false`, sinon deux objets publieraient les mesures de `SITE01`.
+
 Mise à jour : `runuser -u solar -- git pull`, `pnpm install --frozen-lockfile --filter api... --filter simulator...`, migrations, puis `systemctl restart solar-api`.
 
 Les mots de passe des comptes de démonstration sont dans `apps/api/.env` du serveur, lisible seulement par `root` et `solar`. Pour les lire, se connecter au serveur soi-même.
