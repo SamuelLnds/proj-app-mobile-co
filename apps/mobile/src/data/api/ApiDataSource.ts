@@ -6,6 +6,7 @@ import {
   type AlertsQuery,
   type CreatePanelRequest,
   type CreateSetpointRequest,
+  type CreateTrackerCommandRequest,
   type Enrollment,
   type EnrollmentPage,
   type EnrollmentsQuery,
@@ -19,6 +20,7 @@ import {
   type RegisterPushTokenRequest,
   type SetpointPage,
   type SetpointRecord,
+  type TrackerCommandRecord,
   type SiteDetail,
   type SiteList,
   type SiteMeasurementSeries,
@@ -159,6 +161,13 @@ export class ApiDataSource implements DataSource {
 
   createSetpoint(siteId: string, body: CreateSetpointRequest): Promise<SetpointRecord> {
     return this.request("POST", ROUTES.createSetpoint, { params: { id: siteId }, body });
+  }
+
+  createTrackerCommand(
+    siteId: string,
+    body: CreateTrackerCommandRequest,
+  ): Promise<TrackerCommandRecord> {
+    return this.request("POST", ROUTES.createTrackerCommand, { params: { id: siteId }, body });
   }
 
   listSetpoints(siteId: string, query?: PageQuery): Promise<SetpointPage> {

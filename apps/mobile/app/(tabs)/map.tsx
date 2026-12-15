@@ -287,7 +287,12 @@ export default function MapScreen() {
       {view === "map" || view === "3d" ? (
         <>
           {placed.length && view === "3d" ? (
-            <Park3D panels={placed} selectedId={selectedPanel?.id ?? null} onSelect={setSelected} />
+            <Park3D
+              panels={placed}
+              selectedId={selectedPanel?.id ?? null}
+              onSelect={setSelected}
+              trackerAngle={site.data?.trackerState?.angle}
+            />
           ) : placed.length ? (
             <ParkPlan
               panels={placed}

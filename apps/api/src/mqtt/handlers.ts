@@ -7,10 +7,12 @@ import {
   PanelMeasurementSchema,
   parseTopic,
   SiteMeasurementSchema,
+  TrackerStateSchema,
   type ControlState,
   type DeviceStatus,
   type PanelMeasurement,
   type SiteMeasurement,
+  type TrackerState,
 } from "@solar/contracts";
 import type { FastifyBaseLogger } from "fastify";
 import type { z } from "zod";
@@ -26,6 +28,8 @@ export interface MessageServices {
   ) => Promise<void>;
   controlState?: (siteCode: string, message: ControlState, receivedAt: Date) => Promise<void>;
   deviceStatus?: (siteCode: string, message: DeviceStatus, receivedAt: Date) => Promise<void>;
+  /** État du suiveur des panneaux (bonus #59). */
+  trackerState?: (siteCode: string, message: TrackerState, receivedAt: Date) => Promise<void>;
 }
 
 export type MessageHandler = (topic: string, payload: Buffer) => Promise<void>;
@@ -85,8 +89,14 @@ export function createMessageHandler(
           if (message) await services.deviceStatus?.(siteCode, message, receivedAt);
           break;
         }
+        case "tracker-state": {
+          const message = validate(TrackerStateSchema);
+          if (message) await services.trackerState?.(siteCode, message, receivedAt);
+          break;
+        }
         case "setpoint":
-          // Publié par l'API elle-même : rien à traiter.
+        case "tracker-command":
+          // Publiés par l'API elle-même : rien à traiter.
           break;
       }
     } catch (error) {

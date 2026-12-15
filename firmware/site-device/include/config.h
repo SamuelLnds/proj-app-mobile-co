@@ -27,6 +27,13 @@ constexpr int DEMO_SITE_MAX_CHARGE_POWER_W = 3000;
 constexpr float DEMO_SITE_PRODUCTION_FACTOR = 4.0f;
 // Période de suivi d'une demande d'enrôlement (s), D027.
 constexpr int ENROLLMENT_POLL_PERIOD_S = 3;
+// Suiveur des panneaux (bonus #59, D038) : bornes et position de sécurité (°), pas par tick (°), écart qui
+// déclenche une publication (°) et zone morte de l'écart relatif d'éclairement (en double, comme en TypeScript).
+constexpr int TRACKER_MAX_ANGLE_DEG = 60;
+constexpr int TRACKER_STOW_ANGLE_DEG = 0;
+constexpr int TRACKER_STEP_DEG = 1;
+constexpr int TRACKER_REPORT_STEP_DEG = 5;
+constexpr double TRACKER_LIGHT_DEADBAND = 0.05;
 
 // --- Propres au firmware ---
 
@@ -47,6 +54,16 @@ constexpr unsigned long STATE_SETTLE_AFTER_CONNECT_MS = 1500;
 // Taille du tampon MQTT (octets) : un paquet entrant ou sortant plus grand est ignoré par PubSubClient.
 // Les messages de la section 6.2 font moins de 320 octets (MESSAGE_BUFFER_SIZE) ; une consigne, environ 130.
 constexpr int MQTT_BUFFER_SIZE = 512;
+
+// Servomoteur du suiveur (Wokwi `wokwi-servo`) : impulsion de 500 à 2 500 µs pour 0° à 180°, toutes les
+// 20 ms (50 Hz), produite par le périphérique LEDC (canal et résolution ci-dessous). Les panneaux à plat
+// (angle 0) correspondent au servomoteur à 90°.
+constexpr int SERVO_LEDC_CHANNEL = 0;
+constexpr int SERVO_PWM_FREQUENCY_HZ = 50;
+constexpr int SERVO_PWM_RESOLUTION_BITS = 16;
+constexpr float SERVO_MIN_PULSE_US = 500.0f;
+constexpr float SERVO_MAX_PULSE_US = 2500.0f;
+constexpr float SERVO_PERIOD_US = 20000.0f;
 
 // Bouton de panne : la production est divisée par ce facteur.
 constexpr float FAULT_PRODUCTION_DIVISOR = 5.0f;

@@ -1,9 +1,10 @@
 // Schémas des sites (routes /v1/sites…, objets `SiteSummary`, `SiteDetail`, `LatestMeasurement`).
 import { z } from "zod";
 import { ControlModeSchema, DeviceStatusValueSchema } from "../enums";
-import { ControlStateSchema } from "../mqtt/messages";
+import { ControlStateSchema, TrackerStateSchema } from "../mqtt/messages";
 import { Iso8601UtcSchema, PercentSchema, TemperatureSchema } from "../primitives";
 import { SetpointRecordSchema } from "./setpoints";
+import { TrackerCommandRecordSchema } from "./tracker";
 
 /** Objet `LatestMeasurement` : dernière mesure du site. */
 export const LatestMeasurementSchema = z.object({
@@ -38,7 +39,7 @@ export type SiteSummary = z.infer<typeof SiteSummarySchema>;
 export const SiteListSchema = z.array(SiteSummarySchema);
 export type SiteList = z.infer<typeof SiteListSchema>;
 
-/** Objet `SiteDetail` : champs de `SiteSummary` + caractéristiques, consigne et état appliqué. */
+/** Objet `SiteDetail` : champs de `SiteSummary` + caractéristiques, consigne, état appliqué et suiveur. */
 export const SiteDetailSchema = SiteSummarySchema.extend({
   peakPowerW: z.number().int().positive(),
   batteryCapacityWh: z.number().int().positive(),
@@ -46,6 +47,10 @@ export const SiteDetailSchema = SiteSummarySchema.extend({
   currentSetpoint: SetpointRecordSchema.nullable(),
   /** Dernier `ControlState` reçu, ou `null`. */
   controlState: ControlStateSchema.nullable(),
+  /** Commande d'orientation la plus récente (bonus #59), ou `null`. */
+  currentTrackerCommand: TrackerCommandRecordSchema.nullable(),
+  /** Dernier `TrackerState` reçu, ou `null`. */
+  trackerState: TrackerStateSchema.nullable(),
   deviceLastSeenAt: Iso8601UtcSchema.nullable(),
 });
 export type SiteDetail = z.infer<typeof SiteDetailSchema>;

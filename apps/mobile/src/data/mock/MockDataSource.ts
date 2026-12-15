@@ -2,10 +2,14 @@ import {
   BATTERY_FULL_PCT,
   CreatePanelRequestSchema,
   CreateSetpointRequestSchema,
+  CreateTrackerCommandRequestSchema,
   DEFAULT_PAGE_LIMIT,
   LOW_PRODUCTION_RATIO,
   DEVICE_CERT_DEFAULT_TTL_H,
   ENROLLMENT_PENDING_TTL_MIN,
+  MESSAGE_VERSION,
+  TRACKER_MAX_ANGLE_DEG,
+  TRACKER_STOW_ANGLE_DEG,
   type AcceptEnrollmentRequest,
   type Alert,
   type AlertPage,
@@ -14,6 +18,7 @@ import {
   type ControlState,
   type CreatePanelRequest,
   type CreateSetpointRequest,
+  type CreateTrackerCommandRequest,
   type Enrollment,
   type EnrollmentPage,
   type EnrollmentsQuery,
@@ -31,6 +36,9 @@ import {
   type SiteDetail,
   type SiteList,
   type SiteMeasurementSeries,
+  type TrackerCommandRecord,
+  type TrackerMode,
+  type TrackerState,
   type UpdatePanelRequest,
   type User,
 } from "@solar/contracts";
@@ -73,6 +81,10 @@ type State = {
   requestedShare: number | null;
   setpoints: SetpointRecord[];
   pending: { setpointId: string; dueAt: number } | null;
+  /** Suiveur des panneaux (bonus #59) : mode appliqué, commandes (la plus récente d'abord). */
+  trackerMode: TrackerMode;
+  trackerCommands: TrackerCommandRecord[];
+  trackerPending: { commandId: string; dueAt: number } | null;
   panels: MockPanel[];
   enrollments: Enrollment[];
   user: User | null;
@@ -109,6 +121,9 @@ export class MockDataSource implements DataSource {
       requestedShare: 70,
       setpoints: initialSetpoints(t),
       pending: null,
+      trackerMode: "tracking",
+      trackerCommands: [],
+      trackerPending: null,
       panels: PANELS.map((p) => ({ ...p })),
       enrollments: initialEnrollments(t),
       user,
@@ -196,6 +211,8 @@ export class MockDataSource implements DataSource {
       maxChargePowerW: SITE.maxChargePowerW,
       currentSetpoint: last,
       controlState: this.controlState(t),
+      currentTrackerCommand: this.state.trackerCommands[0] ?? null,
+      trackerState: this.trackerState(t),
       deviceLastSeenAt: iso(offline ? t - 3 * MIN : t - 2000),
     };
   }
@@ -324,6 +341,35 @@ export class MockDataSource implements DataSource {
     return record;
   }
 
+  async createTrackerCommand(
+    siteId: string,
+    body: CreateTrackerCommandRequest,
+  ): Promise<TrackerCommandRecord> {
+    await this.request();
+    if (siteId !== SITE.id) throw notFound();
+    const user = this.requireOperator();
+    const parsed = CreateTrackerCommandRequestSchema.safeParse(body);
+    if (!parsed.success) throw new DataSourceError("INVALID_REQUEST", "La commande est invalide.");
+    if (this.state.scenario === "device_offline") {
+      throw new DataSourceError(
+        "DEVICE_OFFLINE",
+        "L'objet du site est hors ligne, la commande d'orientation ne peut pas être envoyée.",
+      );
+    }
+    const t = this.time();
+    const record: TrackerCommandRecord = {
+      id: mockId(6, this.state.trackerCommands.length + 1),
+      mode: parsed.data.mode,
+      status: "sent",
+      author: { id: user.id, name: user.name },
+      createdAt: iso(t),
+      respondedAt: null,
+    };
+    this.state.trackerCommands.unshift(record);
+    this.state.trackerPending = { commandId: record.id, dueAt: t + DEVICE_RESPONSE_MS };
+    return record;
+  }
+
   async listSetpoints(siteId: string, query?: PageQuery): Promise<SetpointPage> {
     await this.request();
     if (siteId !== SITE.id) throw notFound();
@@ -425,6 +471,17 @@ export class MockDataSource implements DataSource {
     const t = this.time();
     const pending = this.state.pending;
     if (pending && t >= pending.dueAt) this.respond(pending.setpointId, pending.dueAt);
+    const trackerPending = this.state.trackerPending;
+    if (trackerPending && t >= trackerPending.dueAt) {
+      // L'objet applique la commande et la confirme (diagramme d'états 5.5).
+      this.state.trackerPending = null;
+      const command = this.state.trackerCommands.find((c) => c.id === trackerPending.commandId);
+      if (command) {
+        command.status = "applied";
+        command.respondedAt = iso(trackerPending.dueAt);
+        this.state.trackerMode = command.mode;
+      }
+    }
     if (this.state.scenario === "device_offline") {
       this.state.lastTick = t;
       return;
@@ -472,6 +529,25 @@ export class MockDataSource implements DataSource {
       level: this.state.batteryLevel,
       maxChargePowerW: SITE.maxChargePowerW,
     });
+  }
+
+  /** État du suiveur : à plat en position de sécurité, sinon tourné vers le soleil simulé. */
+  private trackerState(t: number): TrackerState {
+    const noon = this.state.startedAt - HOUR;
+    const sun = ((t - noon) / (7 * HOUR)) * 90;
+    const angle =
+      this.state.trackerMode === "stow"
+        ? TRACKER_STOW_ANGLE_DEG
+        : Math.round(Math.max(-TRACKER_MAX_ANGLE_DEG, Math.min(TRACKER_MAX_ANGLE_DEG, sun)));
+    const last = this.state.trackerCommands.find((c) => c.status === "applied") ?? null;
+    return {
+      v: MESSAGE_VERSION,
+      commandId: last?.id ?? null,
+      mode: this.state.trackerMode,
+      // Math.round(-0,4) vaut -0 : le JSON l'écrirait 0, mais le test d'égalité le distingue.
+      angle: angle === 0 ? 0 : angle,
+      timestamp: iso(t - 2000),
+    };
   }
 
   private controlState(t: number): ControlState {

@@ -70,3 +70,11 @@ export const EnrollmentStatusSchema = z.enum([
   "expired",
 ]);
 export type EnrollmentStatus = z.infer<typeof EnrollmentStatusSchema>;
+
+/** Orientation des panneaux (bonus #59, D038) : suivi du soleil ou position de sécurité (à plat). */
+export const TrackerModeSchema = z.enum(["tracking", "stow"]);
+export type TrackerMode = z.infer<typeof TrackerModeSchema>;
+
+/** État d'une commande d'orientation : confirmée par l'objet, ou sans réponse après le délai. */
+export const TrackerCommandStatusSchema = z.enum(["sent", "applied", "no_response"]);
+export type TrackerCommandStatus = z.infer<typeof TrackerCommandStatusSchema>;

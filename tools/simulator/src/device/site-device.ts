@@ -105,6 +105,12 @@ export class SiteDevice {
     return this.controlState(now);
   }
 
+  /** Heure simulée (h) et ensoleillement (W/m²) du tick courant, pour le suiveur (bonus #59). */
+  sun(): { hour: number; irradiance: number } {
+    const hour = simulatedHour(this.elapsedS);
+    return { hour, irradiance: irradianceAt(hour) };
+  }
+
   /** Mesure du site à publier. */
   measurement(now: Date): SiteMeasurement {
     const irradiance = irradianceAt(simulatedHour(this.elapsedS));

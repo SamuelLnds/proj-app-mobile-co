@@ -5,6 +5,7 @@ import {
   type AlertStatus,
   type CreatePanelRequest,
   type CreateSetpointRequest,
+  type CreateTrackerCommandRequest,
   type MeasurementInterval,
   type UpdatePanelRequest,
 } from "@solar/contracts";
@@ -96,9 +97,14 @@ export function useSite(siteId: string | undefined) {
     queryFn: () => withLocalCopy(queryKeys.site(siteId ?? ""), () => dataSource.getSite(siteId!)),
     enabled: !!siteId,
     refetchInterval: (query) => {
-      const current = query.state.data?.currentSetpoint;
-      const waiting =
-        current?.status === "sent" && Date.now() - Date.parse(current.createdAt) < PENDING_MAX_MS;
+      // Consigne ou commande d'orientation en attente de l'objet : relecture rapprochée.
+      const waiting = [
+        query.state.data?.currentSetpoint,
+        query.state.data?.currentTrackerCommand,
+      ].some(
+        (current) =>
+          current?.status === "sent" && Date.now() - Date.parse(current.createdAt) < PENDING_MAX_MS,
+      );
       return waiting ? PENDING_REFRESH_MS : liveInterval(REFRESH_MS);
     },
   });
@@ -232,6 +238,18 @@ export function useCreateSetpoint(siteId: string | undefined) {
       void client.invalidateQueries({ queryKey: ["sites"] });
       void client.resetQueries({ queryKey: ["setpoints"] });
       void client.invalidateQueries({ queryKey: ["alerts"] });
+    },
+  });
+}
+
+/** Commande d'orientation des panneaux (bonus #59). */
+export function useCreateTrackerCommand(siteId: string | undefined) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: CreateTrackerCommandRequest) =>
+      dataSource.createTrackerCommand(siteId!, body),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ["sites"] });
     },
   });
 }

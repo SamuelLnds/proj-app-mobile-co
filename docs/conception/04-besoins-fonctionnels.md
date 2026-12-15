@@ -1131,7 +1131,7 @@ M2 (données) et M8 (interface) avancent en parallèle après le socle ; M3 et M
 **À faire :** servo et deux photorésistances sur l'ESP32 ; orientation automatique ; commande de mode et de position de sécurité depuis l'app. Nécessite une extension des contrats et du modèle de données (fiche de décision et mise à jour des documents avant développement).
 
 **Critères d'acceptation :**
-- [ ] Les documents de conception sont mis à jour avant le code.
+- [x] Les documents de conception sont mis à jour avant le code.
 - [ ] La position de sécurité commandée depuis l'app est appliquée et confirmée par l'objet.
 
 **Dépend de :** M6 terminé

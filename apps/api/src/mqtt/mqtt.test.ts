@@ -55,7 +55,7 @@ const measurement = {
 };
 
 describe("client MQTT de l'API", () => {
-  it("s'abonne aux 4 topics à la connexion et l'état du broker remonte dans /v1/health", async () => {
+  it("s'abonne aux 5 topics à la connexion et l'état du broker remonte dans /v1/health", async () => {
     const fake = fakeMqtt();
     const client = createMqttClient(
       { url: "mqtt://127.0.0.1:1883", username: "api", password: "secret" },
@@ -78,7 +78,7 @@ describe("client MQTT de l'API", () => {
       { qos: 1 },
       expect.any(Function),
     );
-    expect(API_SUBSCRIPTIONS).toHaveLength(4);
+    expect(API_SUBSCRIPTIONS).toHaveLength(5);
     expect((await app.inject({ url: "/v1/health" })).json().broker).toBe("up");
   });
 

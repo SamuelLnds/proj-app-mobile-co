@@ -18,6 +18,7 @@ export default defineConfig({
       reporter: ["text-summary"],
       thresholds: {
         "src/modules/setpoints/service.ts": SERVICE_THRESHOLD,
+        "src/modules/tracker/service.ts": SERVICE_THRESHOLD,
         "src/modules/alerts/{service,engine}.ts": SERVICE_THRESHOLD,
         "src/modules/measurements/service.ts": SERVICE_THRESHOLD,
         "src/modules/auth/service.ts": SERVICE_THRESHOLD,

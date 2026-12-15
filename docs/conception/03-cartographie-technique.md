@@ -268,7 +268,7 @@ apps/mobile/
 │   ├── api/                      # Hooks TanStack Query, qui appellent la source de données active ; connectivity.ts (réseau), app-focus.ts (premier plan, #111), last-sync.ts (ancienneté des données), read-alerts.ts (alertes lues), live.ts (flux d'événements : relecture ciblée, interrogation espacée, reconnexion, #60)
 │   ├── auth/                     # Contexte d'authentification, stockage du jeton
 │   ├── storage/                  # Base SQLite locale `solar.db` : database.ts (ouverture et tables), responses.ts (dernières réponses de l'API), read-alerts.ts (alertes lues)
-│   ├── components/               # Composants réutilisables ; Park3D.tsx (vue 3D : chargement à la demande, repli, résumé accessible) et Park3DScene.tsx (scène three.js), #58
+│   ├── components/               # Composants réutilisables ; Park3D.tsx (vue 3D : chargement à la demande, repli, résumé accessible) et Park3DScene.tsx (scène three.js), #58 ; TrackerCard.tsx (orientation des panneaux sur l'écran Pilotage, #59)
 │   ├── theme/                    # Couleurs, typographie, espacements (étape 3)
 │   ├── notifications/            # push.ts (autorisation et jeton Expo), local.ts (chargement du module, canal Android, gestionnaire qui ne montre rien au premier plan, cible d'un appui), NotificationEffects.tsx (appui sur une notification), alert-banner.ts et AlertBanner.tsx (bandeau d'alerte app ouverte, #108)
 │   └── utils/                    # dont park-layout.ts (positions des panneaux en mètres pour la vue 3D, #58)
