@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Date** | 2026-11-27 |
-| **Statut** | Proposée (à valider par le binôme à la relecture de #81) |
+| **Statut** | Acceptée |
 | **Décideurs** | Le binôme |
 | **Liens** | Issue [#81](https://github.com/SamuelLnds/proj-app-mobile-co/issues/81) · Précise [D027](D027-certificat-objet-et-enrolement.md) · [Modèle de données, `device_enrollments`](../../conception/01-modele-donnees.md) · [UML, 4.7 et 5.4](../../conception/02-uml.md) · [Cartographie, sections 5.2, 7 et 9](../../conception/03-cartographie-technique.md) |
 

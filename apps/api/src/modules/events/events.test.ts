@@ -157,6 +157,16 @@ describe("flux d'événements (GET /v1/events)", () => {
     // Publier sans abonné ne fait rien.
     expect(() => bus.publish("site")).not.toThrow();
   });
+
+  it("termine l'arrêt du serveur même avec un flux ouvert", async () => {
+    const { bus, port, token, app } = await startServer();
+    const stream = await openStream(port, token);
+    await until(() => bus.size() === 1);
+    const ended = new Promise<void>((resolve) => stream.response.on("close", () => resolve()));
+    await app.close();
+    await ended;
+    await until(() => bus.size() === 0);
+  });
 });
 
 describe("regroupement et format", () => {

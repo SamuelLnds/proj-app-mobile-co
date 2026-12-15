@@ -168,6 +168,8 @@ packages/contracts/src/
 │   ├── panels.ts
 │   ├── setpoints.ts
 │   ├── alerts.ts
+│   ├── enrollments.ts   # Enrôlement des objets (D027, D035)
+│   ├── events.ts        # Flux d'événements SSE (#60)
 │   └── errors.ts        # Format des erreurs et codes
 └── index.ts
 ```
@@ -691,6 +693,7 @@ Aucune valeur secrète n'est versionnée. Chaque application fournit un fichier 
 | api | `MQTT_USERNAME` / `MQTT_PASSWORD` | `api` / `***` | **oui** (mot de passe) |
 | api | `EXPO_ACCESS_TOKEN` | facultatif : jeton d'accès du compte Expo ; sans lui, les notifications partent quand même | **oui** |
 | api | `LOG_LEVEL` | `info` | non |
+| api | `TRUST_PROXY` | `false` (par défaut) ; `true` derrière Caddy sur le VPS ([D028](../journal/decisions/D028-hebergement-vps.md)) : l'adresse du client, base de la limitation de débit par IP, est lue dans `X-Forwarded-For` | non |
 | api | `DEVICE_CA_CERT_PATH` | `../../infra/mosquitto/device-ca/devices-ca.crt` (par défaut) : certificat de l'autorité des objets | non |
 | api | `DEVICE_CA_KEY_PATH` | `../../infra/mosquitto/device-ca/devices-ca.key` (par défaut) : **clé de l'autorité des objets**, lue au moment de signer, jamais journalisée | **oui** (fichier) |
 | api | `BROKER_DEVICES_DIR` | `../../infra/mosquitto/devices` (par défaut) : ACL des objets et liste de révocation écrites par l'API | non |

@@ -125,9 +125,13 @@ describe("source d'exemple (mock)", () => {
 
 describe("écran Objets", () => {
   function serve(items: Enrollment[]) {
-    jest
-      .spyOn(dataSource, "listEnrollments")
-      .mockImplementation(async () => ({ items, next: null }) satisfies EnrollmentPage);
+    jest.spyOn(dataSource, "listEnrollments").mockImplementation(
+      async (query) =>
+        ({
+          items: items.filter((e) => !query?.status || e.status === query.status),
+          next: null,
+        }) satisfies EnrollmentPage,
+    );
   }
 
   it("affiche la demande en attente avec son empreinte complète, lisible à voix haute", async () => {
@@ -141,6 +145,16 @@ describe("écran Objets", () => {
     expect(screen.getByText(/Comparez-la caractère par caractère/)).toBeTruthy();
     expect(screen.getByText("Objets actifs")).toBeTruthy();
     expect(screen.getByText(/Valable jusqu'au/)).toBeTruthy();
+  });
+
+  it("demande séparément les demandes en attente et les objets actifs", async () => {
+    serve([enrollment(1), ACTIVE]);
+    const list = jest.mocked(dataSource.listEnrollments);
+    await renderAs(OPERATOR);
+    await screen.findByText("Objets actifs");
+    const statuses = list.mock.calls.map(([query]) => query?.status);
+    expect(statuses).toEqual(expect.arrayContaining(["pending", "active"]));
+    expect(statuses).not.toContain(undefined);
   });
 
   it("l'acceptation rappelle de comparer l'empreinte et envoie la durée choisie", async () => {

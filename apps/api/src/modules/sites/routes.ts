@@ -7,8 +7,8 @@ import type { SitesService } from "./service";
 export interface SitesRoutesOptions {
   service: SitesService;
   /**
-   * Vérification du JWT et du rôle `viewer` : point d'accroche de l'authentification (#27).
-   * Absente tant que l'authentification n'est pas réalisée.
+   * Vérification du JWT et du rôle `viewer`. Toujours fournie par le serveur de l'API ; absente
+   * seulement dans les tests d'un module isolé, où les routes ne sont alors pas protégées.
    */
   authenticate?: preHandlerAsyncHookHandler;
 }

@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Date** | 2026-11-27 |
-| **Statut** | Proposée (à valider par le binôme à la relecture de #51) |
+| **Statut** | Acceptée |
 | **Décideurs** | Le binôme |
 | **Liens** | Issue [#51](https://github.com/SamuelLnds/proj-app-mobile-co/issues/51) · [Dossier sécurité, section 6](../../dossier-securite.md) · [Modèle de données, `setpoints` et `device_enrollments`](../../conception/01-modele-donnees.md) |
 

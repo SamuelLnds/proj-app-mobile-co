@@ -36,8 +36,11 @@ export interface EnrollmentService {
   reject: (id: string, operatorId: string) => Promise<Enrollment>;
   /** `POST /v1/enrollments/{id}/revoke` (rôle `operator`). */
   revoke: (id: string) => Promise<Enrollment>;
-  /** Planificateur : expiration des demandes et certificats échus, broker mis à jour si besoin. */
-  expireStale: () => Promise<void>;
+  /**
+   * Planificateur : expiration des demandes et certificats échus, broker mis à jour si besoin.
+   * Renvoie le nombre de demandes et de certificats passés en `expired`.
+   */
+  expireStale: () => Promise<number>;
   /** Regénère l'ACL et la liste de révocation depuis la base, puis recharge le broker. */
   syncBroker: () => Promise<void>;
 }
@@ -105,12 +108,13 @@ export function createEnrollmentService(
 
   /** Les demandes en attente échues passent en `expired` avant toute lecture ou décision. */
   async function expire() {
-    const { active } = await repository.expire(now());
+    const { pending, active } = await repository.expire(now());
     if (active > 0) {
       await syncBroker().catch((error: unknown) =>
         logger.error({ err: error }, "Rechargement du broker impossible après une expiration"),
       );
     }
+    return pending + active;
   }
 
   return {
