@@ -4,6 +4,8 @@ import type {
   CreatePanelRequest,
   AlertsQuery,
   CreateSetpointRequest,
+  CreateTrackerCommandRequest,
+  TrackerCommandRecord,
   Enrollment,
   EnrollmentPage,
   EnrollmentsQuery,
@@ -73,6 +75,11 @@ export interface DataSource {
 
   /** `POST /v1/sites/{id}/setpoints` */
   createSetpoint(siteId: string, body: CreateSetpointRequest): Promise<SetpointRecord>;
+  /** `POST /v1/sites/{id}/tracker-commands` (exploitant, bonus #59) */
+  createTrackerCommand(
+    siteId: string,
+    body: CreateTrackerCommandRequest,
+  ): Promise<TrackerCommandRecord>;
   /** `GET /v1/sites/{id}/setpoints` */
   listSetpoints(siteId: string, query?: PageQuery): Promise<SetpointPage>;
 

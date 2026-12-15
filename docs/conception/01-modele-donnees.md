@@ -37,6 +37,9 @@
 | Consigne | `setpoint` |
 | Part envoyée vers la batterie | `battery share` |
 | État appliqué | `control state` |
+| Suiveur (rotation des panneaux) | `tracker` |
+| Suivi du soleil / position de sécurité | `tracking` / `stow` |
+| Commande d'orientation | `tracker command` |
 | Mode manuel / automatique / restitution | `manual` / `automatic` / `discharge` |
 | Alerte | `alert` |
 | Jeton de notification | `push token` |
@@ -52,6 +55,8 @@ erDiagram
   SITES ||--o{ SITE_MEASUREMENTS : "est mesuré par"
   PANELS ||--o{ PANEL_MEASUREMENTS : "est mesuré par"
   SITES ||--o{ SETPOINTS : "reçoit"
+  SITES ||--o{ TRACKER_COMMANDS : "oriente"
+  USERS ||--o{ TRACKER_COMMANDS : "émet"
   SITES ||--o{ ALERTS : "concerne"
   PANELS |o--o{ ALERTS : "concerne"
   DEVICES ||--o{ DEVICE_ENROLLMENTS : "demande un certificat"
@@ -143,6 +148,15 @@ erDiagram
     timestamptz started_at
     timestamptz ended_at
   }
+  TRACKER_COMMANDS {
+    uuid id PK
+    uuid site_id FK
+    uuid author_id FK
+    tracker_mode mode
+    tracker_command_status status
+    timestamptz created_at
+    timestamptz responded_at
+  }
   DEVICE_ENROLLMENTS {
     uuid id PK
     uuid device_id FK
@@ -169,6 +183,8 @@ erDiagram
 | `alert_type` | `low_production`, `overheating`, `battery_low`, `battery_full`, `setpoint_rejected`, `setpoint_no_response`, `device_offline` | Voir les règles d'alerte dans [02-uml.md](02-uml.md) |
 | `alert_severity` | `info`, `warning`, `critical` | Seules `warning` et `critical` déclenchent un push Expo, sauf l'alerte `setpoint_rejected` ; aucune notification système au premier plan ([D030](../journal/decisions/D030-notifications-push-expo-et-locales.md), [D033](../journal/decisions/D033-regles-envoi-notifications-alerte.md)) |
 | `alert_status` | `active`, `resolved` | Une alerte est résolue automatiquement quand sa condition disparaît |
+| `tracker_mode` | `tracking`, `stow` | Orientation des panneaux : suivi du soleil, ou position de sécurité (à plat) ; bonus #59, [D038](../journal/decisions/D038-rotation-des-panneaux.md) |
+| `tracker_command_status` | `sent`, `applied`, `no_response` | Voir le diagramme d'états dans [02-uml.md](02-uml.md), section 5.5 |
 | `enrollment_status` | `pending`, `active`, `rejected`, `revoked`, `expired` | Cycle de vie d'une demande d'enrôlement et du certificat délivré ([D027](../journal/decisions/D027-certificat-objet-et-enrolement.md), diagramme d'états dans [02-uml.md](02-uml.md)) |
 
 ## 4. Dictionnaire de données
@@ -311,6 +327,20 @@ Une ligne toutes les 10 secondes par panneau, publiée par le simulateur.
 
 La consigne la plus récente d'un site est la **consigne en vigueur**. Les consignes ne sont jamais modifiées par l'utilisateur : chaque changement crée une nouvelle ligne, ce qui constitue l'historique.
 
+### `tracker_commands` (commandes d'orientation, bonus #59)
+
+| Colonne | Type | Null | Défaut | Contraintes | Description |
+|---|---|---|---|---|---|
+| `id` | `uuid` | non | `gen_random_uuid()` | PK | Identifiant, transmis à l'objet dans le message MQTT |
+| `site_id` | `uuid` | non | | FK → `sites.id`, `ON DELETE CASCADE` | Site dont les panneaux sont orientés |
+| `author_id` | `uuid` | non | | FK → `users.id`, `ON DELETE RESTRICT` | Utilisateur qui a envoyé la commande |
+| `mode` | `tracker_mode` | non | | | Mode demandé |
+| `status` | `tracker_command_status` | non | `'sent'` | | Voir le diagramme d'états |
+| `created_at` | `timestamptz` | non | `now()` | | Date d'envoi |
+| `responded_at` | `timestamptz` | oui | | | Date de la confirmation par l'objet |
+
+La commande la plus récente d'un site est la **commande en vigueur**. Comme pour les consignes, chaque changement crée une ligne. L'angle des panneaux, qui change en continu, n'est pas enregistré en base : l'API garde en mémoire le dernier état publié par l'objet ([D038](../journal/decisions/D038-rotation-des-panneaux.md)).
+
 ### `alerts`
 
 | Colonne | Type | Null | Défaut | Contraintes | Description |
@@ -353,6 +383,7 @@ Ces volumes sont faibles pour PostgreSQL et TimescaleDB.
 | `panel_measurements` | PK `(panel_id, time)` | Dernière mesure et historique d'un panneau |
 | `panels` | unique `(site_id, code)` | Résolution d'un topic MQTT vers un panneau |
 | `setpoints` | `(site_id, created_at DESC)` | Consigne en vigueur et historique paginé |
+| `tracker_commands` | `(site_id, created_at DESC)` | Commande en vigueur |
 | `alerts` | `(status, started_at DESC)` | Liste des alertes actives et récentes |
 | `alerts` | unique partiel `(site_id, panel_id, type) NULLS NOT DISTINCT WHERE status = 'active'` | Une seule alerte active par cause |
 | `push_tokens` | `(user_id)` | Envoi des notifications |
@@ -383,6 +414,8 @@ CREATE TYPE alert_type AS ENUM (
 );
 CREATE TYPE alert_severity AS ENUM ('info', 'warning', 'critical');
 CREATE TYPE alert_status AS ENUM ('active', 'resolved');
+CREATE TYPE tracker_mode AS ENUM ('tracking', 'stow');
+CREATE TYPE tracker_command_status AS ENUM ('sent', 'applied', 'no_response');
 CREATE TYPE enrollment_status AS ENUM ('pending', 'active', 'rejected', 'revoked', 'expired');
 
 -- Users
@@ -483,6 +516,18 @@ CREATE TABLE setpoints (
   CHECK ((status IN ('partial', 'rejected')) = (rejection_reason IS NOT NULL))
 );
 CREATE INDEX setpoints_site_created_idx ON setpoints (site_id, created_at DESC);
+
+-- Panel orientation (bonus #59)
+CREATE TABLE tracker_commands (
+  id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  site_id      uuid NOT NULL REFERENCES sites (id) ON DELETE CASCADE,
+  author_id    uuid NOT NULL REFERENCES users (id) ON DELETE RESTRICT,
+  mode         tracker_mode NOT NULL,
+  status       tracker_command_status NOT NULL DEFAULT 'sent',
+  created_at   timestamptz NOT NULL DEFAULT now(),
+  responded_at timestamptz
+);
+CREATE INDEX tracker_commands_site_created_idx ON tracker_commands (site_id, created_at DESC);
 
 -- Alerts
 CREATE TABLE alerts (

@@ -2,7 +2,8 @@
 // Un message dont `v` est inconnu ou qui ne respecte pas son schéma doit être ignoré par le
 // récepteur, qui le journalise en avertissement.
 import { z } from "zod";
-import { ControlModeSchema, RejectionReasonSchema } from "../enums";
+import { TRACKER_MAX_ANGLE_DEG } from "../constants";
+import { ControlModeSchema, RejectionReasonSchema, TrackerModeSchema } from "../enums";
 import {
   BatteryShareSchema,
   checkBatteryShareForMode,
@@ -99,3 +100,27 @@ export type DeviceStatus = z.infer<typeof DeviceStatusSchema>;
 
 /** Message fixe du Last Will, publié par le broker lors d'une déconnexion brutale. */
 export const DEVICE_LAST_WILL = { v: MESSAGE_VERSION, status: "offline" } as const;
+
+/** `solar/{siteCode}/tracker/command` : commande d'orientation envoyée à l'objet par l'API (bonus #59). */
+export const TrackerCommandSchema = z.object({
+  v: VersionSchema,
+  /** Identifiant de la commande en base. */
+  id: z.uuid(),
+  mode: TrackerModeSchema,
+  /** Date de création de la commande. */
+  issuedAt: Iso8601UtcSchema,
+});
+export type TrackerCommand = z.infer<typeof TrackerCommandSchema>;
+
+/** `solar/{siteCode}/tracker/state` : état du suiveur, publié par l'objet (bonus #59). */
+export const TrackerStateSchema = z.object({
+  v: VersionSchema,
+  /** Commande en vigueur sur l'objet ; `null` s'il n'en a reçu aucune. */
+  commandId: z.uuid().nullable(),
+  /** Mode appliqué. */
+  mode: TrackerModeSchema,
+  /** Inclinaison des panneaux (°) : négative vers l'est, positive vers l'ouest, 0 à plat. */
+  angle: z.number().int().min(-TRACKER_MAX_ANGLE_DEG).max(TRACKER_MAX_ANGLE_DEG),
+  timestamp: Iso8601UtcSchema,
+});
+export type TrackerState = z.infer<typeof TrackerStateSchema>;

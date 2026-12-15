@@ -73,6 +73,20 @@ export const DEVICE_CERT_MAX_TTL_H = 168;
 /** Battement du flux GET /v1/events (s) : sans octet reçu pendant deux battements, le flux est coupé. */
 export const STREAM_HEARTBEAT_S = 15;
 
+// Suiveur des panneaux (bonus #59, D038, section 8 de docs/conception/02-uml.md).
+/** Angle maximal des panneaux, de part et d'autre de la position à plat (°). */
+export const TRACKER_MAX_ANGLE_DEG = 60;
+/** Angle de la position de sécurité : panneaux à plat (°). */
+export const TRACKER_STOW_ANGLE_DEG = 0;
+/** Pas de rotation par tick de pilotage en suivi du soleil (°). */
+export const TRACKER_STEP_DEG = 1;
+/** Écart d'angle avec le dernier état publié qui déclenche une nouvelle publication (°). */
+export const TRACKER_REPORT_STEP_DEG = 5;
+/** Zone morte de l'écart relatif d'éclairement entre les photorésistances ouest et est. */
+export const TRACKER_LIGHT_DEADBAND = 0.05;
+/** Délai sans confirmation de l'objet avant qu'une commande d'orientation passe en `no_response` (s). */
+export const TRACKER_RESPONSE_TIMEOUT_S = 30;
+
 // Paramètres du site de démonstration (seed et objet).
 /** Puissance crête du site de démonstration (W). */
 export const DEMO_SITE_PEAK_POWER_W = 4000;

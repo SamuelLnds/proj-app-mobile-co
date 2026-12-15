@@ -30,6 +30,7 @@ import {
   UpdatePanelRequestSchema,
 } from "./panels";
 import { CreateSetpointRequestSchema, SetpointPageSchema, SetpointRecordSchema } from "./setpoints";
+import { CreateTrackerCommandRequestSchema, TrackerCommandRecordSchema } from "./tracker";
 import { SiteDetailSchema, SiteListSchema, SiteMeasurementSeriesSchema } from "./sites";
 
 /** Rôle minimal requis pour appeler une route. */
@@ -180,6 +181,15 @@ export const ROUTES = {
     query: PageQuerySchema,
     status: 200,
     response: SetpointPageSchema,
+  },
+  createTrackerCommand: {
+    method: "POST",
+    path: "/v1/sites/{id}/tracker-commands",
+    role: "operator",
+    params: IdParamsSchema,
+    body: CreateTrackerCommandRequestSchema,
+    status: 202,
+    response: TrackerCommandRecordSchema,
   },
   listAlerts: {
     method: "GET",

@@ -104,6 +104,20 @@ function PanelRow({ panel }: { panel: PanelSummary }) {
   );
 }
 
+/** Parc sans panneau, ou sans panneau positionné : texte et icône, jamais une zone vide muette. */
+function EmptyPanels({ title, text }: { title: string; text: string }) {
+  const { colors } = useTheme();
+  return (
+    <Card style={styles.emptyCard}>
+      <Icon name="MapPin" color={colors.inkMuted} size={40} />
+      <Text accessibilityRole="header" style={[typography.heading, { color: colors.ink }]}>
+        {title}
+      </Text>
+      <Text style={[typography.body, styles.center, { color: colors.inkMuted }]}>{text}</Text>
+    </Card>
+  );
+}
+
 export default function MapScreen() {
   const { colors } = useTheme();
   const { user } = useAuth();
@@ -118,13 +132,15 @@ export default function MapScreen() {
   const [selected, setSelected] = useState<PanelSummary | null>(null);
   const [placing, setPlacing] = useState<PanelSummary | null>(null);
   const [name, setName] = useState("");
-  const [power, setPower] = useState("200");
+  const [power, setPower] = useState(String(DEFAULT_PANEL_RATED_POWER_W));
   const [placeError, setPlaceError] = useState<string | null>(null);
 
   const list = panels.data ?? [];
   const placed = list.filter((p) => p.placed);
   const toPlace = list.filter((p) => !p.placed);
   const operator = user?.role === "operator";
+  const loading = panels.isLoading;
+  const noPanel = !loading && !panels.isError && list.length === 0;
   const router = useRouter();
   const selectedPanel = selected ? (list.find((p) => p.id === selected.id) ?? null) : null;
 
@@ -144,7 +160,7 @@ export default function MapScreen() {
   const openPlacement = (panel: PanelSummary) => {
     setPlacing(panel);
     setName(panel.name === panel.code ? "" : panel.name);
-    setPower("200");
+    setPower(String(DEFAULT_PANEL_RATED_POWER_W));
     locate();
   };
 
@@ -212,7 +228,7 @@ export default function MapScreen() {
           value={view}
           onChange={setView}
           options={[
-            { value: "map", label: "Carte" },
+            { value: "map", label: "Plan" },
             { value: "3d", label: "3D" },
             { value: "list", label: "Liste" },
           ]}
@@ -284,10 +300,27 @@ export default function MapScreen() {
       {panels.isError ? (
         <Banner tone="critical" title="Panneaux indisponibles" text={panels.error?.message} />
       ) : null}
-      {view === "map" || view === "3d" ? (
+      {loading ? (
+        <Text
+          accessibilityLiveRegion="polite"
+          style={[typography.body, { color: colors.inkMuted }]}
+        >
+          Chargement des panneaux…
+        </Text>
+      ) : noPanel ? (
+        <EmptyPanels
+          title="Aucun panneau"
+          text="Aucun panneau n'est enregistré sur ce site. Un panneau apparaît ici dès qu'il publie ses mesures."
+        />
+      ) : view === "map" || view === "3d" ? (
         <>
           {placed.length && view === "3d" ? (
-            <Park3D panels={placed} selectedId={selectedPanel?.id ?? null} onSelect={setSelected} />
+            <Park3D
+              panels={placed}
+              selectedId={selectedPanel?.id ?? null}
+              onSelect={setSelected}
+              trackerAngle={site.data?.trackerState?.angle}
+            />
           ) : placed.length ? (
             <ParkPlan
               panels={placed}
@@ -295,16 +328,19 @@ export default function MapScreen() {
               onSelect={setSelected}
             />
           ) : (
-            <View style={[styles.empty, { backgroundColor: colors.mapGround }]} />
+            <EmptyPanels
+              title="Aucun panneau positionné"
+              text="Les panneaux détectés n'ont pas encore de position. Placez-les depuis la vue Liste."
+            />
           )}
           <Legend panels={list} />
           {selectedPanel ? (
             <SelectedPanel panel={selectedPanel} />
-          ) : (
+          ) : placed.length ? (
             <Text style={[typography.label, { color: colors.inkMuted }]}>
               Touchez un panneau pour afficher sa production.
             </Text>
-          )}
+          ) : null}
         </>
       ) : (
         <>
@@ -380,7 +416,8 @@ const styles = StyleSheet.create({
   detectedPower: { flexShrink: 0 },
   legend: { flexDirection: "row", flexWrap: "wrap", gap: spacing[3] },
   legendItem: { flexDirection: "row", alignItems: "center", gap: 6 },
-  empty: { height: 360, borderRadius: radius.lg },
+  emptyCard: { alignItems: "center", gap: spacing[2], paddingVertical: spacing[6] },
+  center: { textAlign: "center" },
   list: { borderRadius: radius.md, overflow: "hidden" },
   listRow: {
     flexDirection: "row",

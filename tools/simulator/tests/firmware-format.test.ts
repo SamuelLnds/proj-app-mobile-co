@@ -11,7 +11,9 @@ import { compileProgram, findCompiler, firmwareDir, type CompiledProgram } from 
 describe("config.h du firmware", () => {
   const source = readFileSync(join(firmwareDir, "include/config.h"), "utf8");
   const values = new Map<string, number>();
-  for (const match of source.matchAll(/constexpr\s+(?:int|float)\s+(\w+)\s*=\s*([\d.]+)f?;/g)) {
+  for (const match of source.matchAll(
+    /constexpr\s+(?:int|float|double)\s+(\w+)\s*=\s*([\d.]+)f?;/g,
+  )) {
     values.set(match[1]!, Number(match[2]));
   }
   const shared = [
@@ -29,6 +31,11 @@ describe("config.h du firmware", () => {
     "DEMO_SITE_MAX_CHARGE_POWER_W",
     "DEMO_SITE_PRODUCTION_FACTOR",
     "ENROLLMENT_POLL_PERIOD_S",
+    "TRACKER_MAX_ANGLE_DEG",
+    "TRACKER_STOW_ANGLE_DEG",
+    "TRACKER_STEP_DEG",
+    "TRACKER_REPORT_STEP_DEG",
+    "TRACKER_LIGHT_DEADBAND",
   ] as const;
 
   it.each(shared)("%s est identique à celle de @solar/contracts", (name) => {

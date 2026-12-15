@@ -21,6 +21,8 @@ import type { HistoryService } from "./modules/history/service";
 import { panelsRoutes } from "./modules/panels/routes";
 import type { PanelsService } from "./modules/panels/service";
 import { setpointsRoutes } from "./modules/setpoints/routes";
+import { trackerRoutes } from "./modules/tracker/routes";
+import type { TrackerService } from "./modules/tracker/service";
 import type { SetpointsService } from "./modules/setpoints/service";
 import { pushRoutes } from "./modules/notifications/routes";
 import type { PushService } from "./modules/notifications/service";
@@ -32,7 +34,7 @@ import type { EnrollmentService } from "./modules/enrollment/service";
 import type { SitesService } from "./modules/sites/service";
 
 export interface ServerDependencies {
-  config: Pick<Config, "LOG_LEVEL" | "NODE_ENV">;
+  config: Pick<Config, "LOG_LEVEL" | "NODE_ENV"> & Partial<Pick<Config, "TRUST_PROXY">>;
   /** Renvoie true si la base répond. */
   checkDatabase: () => Promise<boolean>;
   /** Renvoie true si le client MQTT est connecté ; absent tant que le client n'existe pas. */
@@ -47,6 +49,8 @@ export interface ServerDependencies {
   panels?: PanelsService;
   history?: HistoryService;
   setpoints?: SetpointsService;
+  /** Commandes d'orientation des panneaux (bonus #59). */
+  tracker?: TrackerService;
   alerts?: AlertsService;
   push?: PushService;
   enrollment?: EnrollmentService;
@@ -63,12 +67,16 @@ export function buildServer({
   panels,
   history,
   setpoints,
+  tracker,
   alerts,
   push,
   enrollment,
   events,
 }: ServerDependencies) {
   const app = Fastify({
+    // Derrière Caddy, sans cela toutes les requêtes viendraient de l'adresse du proxy et
+    // partageraient la même limite de débit.
+    trustProxy: config.TRUST_PROXY ?? false,
     logger: {
       level: config.LOG_LEVEL,
       // Logs lisibles en développement seulement ; JSON ailleurs.
@@ -137,6 +145,7 @@ export function buildServer({
       if (panels) panelsRoutes(v1, panels, guards);
       if (history) historyRoutes(v1, history, guards);
       if (setpoints) setpointsRoutes(v1, setpoints, guards);
+      if (tracker) trackerRoutes(v1, tracker, guards);
       if (alerts) alertsRoutes(v1, alerts, guards);
       if (push) pushRoutes(v1, push, guards);
       if (enrollment) enrollmentRoutes(v1, enrollment, guards);

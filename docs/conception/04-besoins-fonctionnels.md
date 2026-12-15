@@ -1093,7 +1093,7 @@ M2 (données) et M8 (interface) avancent en parallèle après le socle ; M3 et M
 **Labels :** `type:docs`, `priority:core`
 
 **Critères d'acceptation :**
-- [ ] Le scénario couvre les cinq gestes du module et la communication bidirectionnelle (consigne appliquée puis refusée).
+- [x] Le scénario couvre les cinq gestes du module et la communication bidirectionnelle (consigne appliquée puis refusée) : [`scenario-demonstration.md`](../scenario-demonstration.md).
 - [ ] Il a été répété en conditions réelles, avec un plan de secours en cas de panne réseau.
 
 **Dépend de :** #53, #54
@@ -1131,7 +1131,7 @@ M2 (données) et M8 (interface) avancent en parallèle après le socle ; M3 et M
 **À faire :** servo et deux photorésistances sur l'ESP32 ; orientation automatique ; commande de mode et de position de sécurité depuis l'app. Nécessite une extension des contrats et du modèle de données (fiche de décision et mise à jour des documents avant développement).
 
 **Critères d'acceptation :**
-- [ ] Les documents de conception sont mis à jour avant le code.
+- [x] Les documents de conception sont mis à jour avant le code.
 - [ ] La position de sécurité commandée depuis l'app est appliquée et confirmée par l'objet.
 
 **Dépend de :** M6 terminé

@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Date** | 2026-11-27 |
-| **Statut** | Proposée (à valider par le binôme à la relecture de #60) |
+| **Statut** | Acceptée |
 | **Décideurs** | Le binôme |
 | **Liens** | Issue [#60](https://github.com/SamuelLnds/proj-app-mobile-co/issues/60) (bonus) · Précise [D010](D010-api-rest-fastify.md) · [Cartographie, section 7.4](../../conception/03-cartographie-technique.md) · [UML, section 4.2](../../conception/02-uml.md) |
 

@@ -58,6 +58,13 @@ export const alertType = pgEnum("alert_type", [
 ]);
 export const alertSeverity = pgEnum("alert_severity", ["info", "warning", "critical"]);
 export const alertStatus = pgEnum("alert_status", ["active", "resolved"]);
+/** Orientation des panneaux (bonus #59, D038). */
+export const trackerMode = pgEnum("tracker_mode", ["tracking", "stow"]);
+export const trackerCommandStatus = pgEnum("tracker_command_status", [
+  "sent",
+  "applied",
+  "no_response",
+]);
 export const enrollmentStatus = pgEnum("enrollment_status", [
   "pending",
   "active",
@@ -236,6 +243,25 @@ export const setpoints = pgTable(
       sql`(${t.status} IN ('partial', 'rejected')) = (${t.rejectionReason} IS NOT NULL)`,
     ),
   ],
+);
+
+/** Commandes d'orientation des panneaux (bonus #59, D038). */
+export const trackerCommands = pgTable(
+  "tracker_commands",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    siteId: uuid()
+      .notNull()
+      .references(() => sites.id, { onDelete: "cascade" }),
+    authorId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    mode: trackerMode().notNull(),
+    status: trackerCommandStatus().notNull().default("sent"),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    respondedAt: timestamp({ withTimezone: true }),
+  },
+  (t) => [index("tracker_commands_site_created_idx").on(t.siteId, t.createdAt.desc())],
 );
 
 // Alertes

@@ -4,7 +4,14 @@ import { execFile } from "node:child_process";
 import { rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { setpointTopic, siteMeasurementsTopic, stateTopic, statusTopic } from "@solar/contracts";
+import {
+  setpointTopic,
+  siteMeasurementsTopic,
+  stateTopic,
+  statusTopic,
+  trackerCommandTopic,
+  trackerStateTopic,
+} from "@solar/contracts";
 
 const run = promisify(execFile);
 /** Délai maximal du rechargement (la commande passe par Docker en développement). */
@@ -38,6 +45,9 @@ export function deviceAcl(devices: ActiveDevice[]): string {
         `topic write ${statusTopic(siteCode)}`,
         `topic write ${stateTopic(siteCode)}`,
         `topic read ${setpointTopic(siteCode)}`,
+        // Suiveur des panneaux (bonus #59, D038).
+        `topic write ${trackerStateTopic(siteCode)}`,
+        `topic read ${trackerCommandTopic(siteCode)}`,
       ].join("\n"),
     );
   return [header, ...entries].join("\n") + (entries.length > 0 ? "\n" : "");

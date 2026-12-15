@@ -45,6 +45,7 @@ Noms de jetons en anglais ([D012](../journal/decisions/D012-langue-du-code.md)).
 | `disabled-fill`, `disabled-line` | `#c9d3d8`, `#93a4ad` | `#2a3740`, `#4c5c65` | Contrôles désactivés |
 | `map-ground`, `map-field`, `map-path` | | | Fond de carte |
 | `scrim` | 55 % d'encre | 60 % de noir | Voile derrière un dialogue |
+| `transparent` | transparent | transparent | Fond d'un contrôle non sélectionné (aucune couleur écrite en dur dans les composants) |
 
 ### Contrastes vérifiés (WCAG 2)
 
@@ -158,7 +159,19 @@ Quand une nouvelle alerte s'ouvre alors que l'app est au premier plan, aucune no
 - **Bouton principal** « Ajouter le panneau », actif quand le code et la position sont connus.
 - **Refus de la caméra** : bandeau `neutral` « Caméra non autorisée » : « La caméra sert à lire le QR code du panneau sans erreur de saisie. Vous pouvez saisir le code à la main, ou l'autoriser dans les réglages du téléphone. » et le champ de saisie ouvert.
 - **Refus de la localisation** : bandeau `neutral` « Localisation non autorisée » : « La position du téléphone place le panneau sur la carte. Vous pouvez saisir ses coordonnées, ou l'autoriser dans les réglages. » et les deux champs ouverts.
+- **Erreurs de champ** : un champ invalide a la bordure `status-critical` renforcée **et** un message écrit sous le champ (icône `WarningOctagon`, texte `status-critical`), lu par le lecteur d'écran. Code invalide : « Code invalide : un P suivi de 2 ou 3 chiffres, par exemple P21. » ; puissance invalide : « Puissance invalide : un nombre entier de watts, supérieur à 0. »
 - **Erreurs** : code déjà présent (« Un panneau P21 existe déjà sur ce site. Placez-le depuis la liste « à positionner » s'il vient d'être détecté. »), code invalide, hors ligne (bouton désactivé). **Lecteur** : bandeau « Réservé aux exploitants », aucun champ.
+
+### Orientation des panneaux (bonus #59)
+
+Carte « Orientation des panneaux » de l'écran Pilotage, sous « Nouvelle consigne ». Aucune maquette dédiée : elle reprend les éléments de la carte « État appliqué ».
+
+- **En-tête** : titre « Orientation des panneaux » et pastille du mode : « Suivi du soleil » (`status-normal`, icône `Sun`), « Position de sécurité » (`neutral`, icône `Lock`), « En attente » (`neutral`, `Clock`) tant que la commande n'est pas confirmée, « Dernier état connu » (`nodata`, `Clock`) quand l'objet est hors ligne.
+- **Ligne d'état** : « Panneaux inclinés de 25° vers l'ouest. », « … vers l'est. », « Panneaux à plat (0°). », ou « Aucun état reçu du suiveur. ». Pendant l'attente : « Commande envoyée à 10:16 (position de sécurité). En attente de la confirmation de l'objet. ».
+- **Boutons** (exploitant seulement) : « Suivre le soleil » et « Position de sécurité », côte à côte ; celui du mode en vigueur est désactivé. Même règles que la consigne : désactivés sans réseau, objet hors ligne ou commande en attente, avec la même phrase d'explication.
+- **Résultat** (bandeau en haut de l'écran) : « Position de sécurité confirmée par l'objet » (`normal`, « Les panneaux sont à plat. ») ou « Suivi du soleil confirmé par l'objet » ; « L'objet n'a pas confirmé la commande » (`critical`, « Elle sera appliquée à son retour. »).
+- **Lecteur** : la carte et l'état restent visibles, sans boutons.
+- La vue 3D de l'écran Carte incline les panneaux de l'angle du suiveur.
 
 ### Vue 3D du parc (bonus #58)
 
@@ -168,6 +181,15 @@ Troisième choix du sélecteur de l'écran Carte : « Plan », « 3D », « List
 - **Sélection** : toucher un panneau le sélectionne comme dans le plan (même fiche sous la vue, même accès au détail) ; il est surélevé, un peu agrandi et éclairé de `focus`.
 - **États** : « Chargement de la vue 3D… » pendant le chargement de la scène ; « La vue 3D n'est pas disponible dans cette version de l'app. Les mêmes informations sont dans les vues Plan et Liste. » si le module 3D manque.
 - **Accessibilité** : la scène n'est pas parcourable au lecteur d'écran ; elle est annoncée par un résumé (« Vue 3D du parc : 20 panneaux, dont 1 en alerte et 0 sans données. Les mêmes informations sont dans la vue Liste. »). Aucune information n'est propre à la 3D, et le statut est aussi donné par la fiche du panneau sélectionné (icône et mot).
+
+### États de l'écran Carte
+
+Les trois vues (Plan, 3D, Liste) partagent les mêmes états, texte et icône, jamais une zone vide muette.
+
+- **Chargement** : « Chargement des panneaux… » (`body`, `ink-muted`), annoncé au lecteur d'écran.
+- **Parc sans panneau** : carte centrée, icône `MapPin`, titre « Aucun panneau », texte « Aucun panneau n'est enregistré sur ce site. Un panneau apparaît ici dès qu'il publie ses mesures. » La légende et l'invite « Touchez un panneau… » ne sont pas affichées.
+- **Aucun panneau positionné** (vues Plan et 3D, des panneaux détectés existent) : carte centrée, titre « Aucun panneau positionné », texte « Les panneaux détectés n'ont pas encore de position. Placez-les depuis la vue Liste. » ; l'invite « Touchez un panneau pour afficher sa production. » n'apparaît que s'il y a un panneau à toucher.
+- **Erreur de chargement** : bandeau `critical` « Panneaux indisponibles », sans message d'état vide.
 
 ### Graphique de courbe (lecture d'une valeur)
 

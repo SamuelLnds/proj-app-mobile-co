@@ -168,6 +168,8 @@ packages/contracts/src/
 │   ├── panels.ts
 │   ├── setpoints.ts
 │   ├── alerts.ts
+│   ├── enrollments.ts   # Enrôlement des objets (D027, D035)
+│   ├── events.ts        # Flux d'événements SSE (#60)
 │   └── errors.ts        # Format des erreurs et codes
 └── index.ts
 ```
@@ -216,11 +218,12 @@ apps/api/src/
 │   ├── measurements/         # Enregistrement des mesures reçues (sans route)
 │   ├── devices/              # Statut des objets : service.ts, repository.ts, status.ts (diagramme 5.2 de 02-uml.md, sans route)
 │   ├── setpoints/
+│   ├── tracker/              # Commandes d'orientation (bonus #59) : routes.ts, service.ts, repository.ts, states.ts (dernier état du suiveur, en mémoire)
 │   ├── alerts/               # engine.ts (règles de la section 6 de 02-uml.md, ouverture et résolution des alertes), routes.ts, service.ts, repository.ts
 │   ├── notifications/        # Jetons push (routes.ts, service.ts, repository.ts) et envoi Expo (sender.ts, injectable dans les tests)
 │   ├── events/               # Flux d'événements GET /v1/events (bonus #60) : bus en mémoire, regroupement, format SSE (service.ts, routes.ts)
 │   └── enrollment/           # Enrôlement des objets (routes.ts, service.ts, repository.ts), signature (authority.ts) et fichiers du broker (broker.ts, injectable dans les tests)
-├── scheduler.ts              # Délais de réponse aux consignes, objets silencieux, demandes et certificats échus
+├── scheduler.ts              # Délais de réponse aux consignes et aux commandes d'orientation, objets silencieux, demandes et certificats échus
 └── errors.ts                 # Erreurs applicatives et format de réponse
 ```
 
@@ -267,7 +270,7 @@ apps/mobile/
 │   ├── api/                      # Hooks TanStack Query, qui appellent la source de données active ; connectivity.ts (réseau), app-focus.ts (premier plan, #111), last-sync.ts (ancienneté des données), read-alerts.ts (alertes lues), live.ts (flux d'événements : relecture ciblée, interrogation espacée, reconnexion, #60)
 │   ├── auth/                     # Contexte d'authentification, stockage du jeton
 │   ├── storage/                  # Base SQLite locale `solar.db` : database.ts (ouverture et tables), responses.ts (dernières réponses de l'API), read-alerts.ts (alertes lues)
-│   ├── components/               # Composants réutilisables ; Park3D.tsx (vue 3D : chargement à la demande, repli, résumé accessible) et Park3DScene.tsx (scène three.js), #58
+│   ├── components/               # Composants réutilisables ; Park3D.tsx (vue 3D : chargement à la demande, repli, résumé accessible) et Park3DScene.tsx (scène three.js), #58 ; TrackerCard.tsx (orientation des panneaux sur l'écran Pilotage, #59)
 │   ├── theme/                    # Couleurs, typographie, espacements (étape 3)
 │   ├── notifications/            # push.ts (autorisation et jeton Expo), local.ts (chargement du module, canal Android, gestionnaire qui ne montre rien au premier plan, cible d'un appui), NotificationEffects.tsx (appui sur une notification), alert-banner.ts et AlertBanner.tsx (bandeau d'alerte app ouverte, #108)
 │   └── utils/                    # dont park-layout.ts (positions des panneaux en mètres pour la vue 3D, #58)
@@ -312,7 +315,7 @@ apps/mobile/
 | `vitest` (dév.) | Tests, dont la comparaison avec le firmware compilé sur le poste |
 | `@solar/contracts` (interne) | Format des messages et topics |
 
-**Mode objet du site** (`SIMULATE_DEVICE=true`, [D024](../journal/decisions/D024-objet-simule-et-connexion-wokwi.md)) : le simulateur joue aussi l'ESP32. Il publie les mesures du site toutes les 5 s (ensoleillement suivant une courbe de journée accélérée), son statut et son Last Will, et applique les consignes avec l'algorithme de la section 7 de `02-uml.md`, qui sert d'implémentation de référence testée pour le firmware.
+**Mode objet du site** (`SIMULATE_DEVICE=true`, [D024](../journal/decisions/D024-objet-simule-et-connexion-wokwi.md)) : le simulateur joue aussi l'ESP32. Il publie les mesures du site toutes les 5 s (ensoleillement suivant une courbe de journée accélérée), son statut et son Last Will, et applique les consignes avec l'algorithme de la section 7 de `02-uml.md`, qui sert d'implémentation de référence testée pour le firmware. Il joue aussi le suiveur (bonus #59) : il applique les commandes d'orientation et oriente les panneaux avec l'algorithme de la section 8 (`src/device/tracker.ts`, référence du firmware).
 
 Comme l'objet réel ([D027](../journal/decisions/D027-certificat-objet-et-enrolement.md), #84), l'objet simulé s'enrôle avant de se connecter : il génère une clé P-256 en mémoire, affiche son nom et son empreinte (4 lignes de 4 groupes, comme dans l'app), envoie sa demande à l'API (`API_URL`), la suit toutes les `ENROLLMENT_POLL_PERIOD_S`, vérifie le certificat reçu (nom commun et clé publique), puis se connecte sur l'écoute 8883 (`DEVICE_MQTT_URL`) en TLS mutuel, **sans identifiant ni mot de passe**. Une demande refusée par l'API (autre demande en attente, API absente) est renouvelée toutes les 15 s. Une fois connecté, il contrôle son certificat toutes les 30 s : révoqué, expiré ou refusé, il se déconnecte et recommence avec une nouvelle clé. Les mesures des panneaux restent publiées sur la connexion du compte `simulator` (écoute 1883), qui n'a plus aucun droit sur les topics de l'objet. La clé privée reste en mémoire : chaque redémarrage du simulateur produit une nouvelle demande, à accepter dans l'app.
 
@@ -329,13 +332,13 @@ Comportement des panneaux : toutes les 10 s, pour chacun des 20 panneaux, publie
 
 Aucune bibliothèque JSON : les messages publiés sont construits dans `include/messages.h` et la consigne reçue est lue par un analyseur minimal (`include/setpoint.h`, [D032](../journal/decisions/D032-analyseur-json-minimal-du-firmware.md)). Tout ce code est sans Arduino, donc compilé aussi sur le poste : les tests le comparent aux schémas Zod (`tools/simulator/tests/firmware-format.test.ts` et `firmware-control.test.ts`) et à l'algorithme de référence du simulateur.
 
-Composants Wokwi : photorésistance, potentiomètre, DS18B20, 2 relais, barre de LED, bouton (voir l'étude de faisabilité, section 6). La simulation tourne dans l'extension Wokwi pour VS Code (`wokwi.toml`, `diagram.json`), avec le binaire compilé par `pio run`.
+Composants Wokwi : photorésistance, potentiomètre, DS18B20, 2 relais, barre de LED, bouton (voir l'étude de faisabilité, section 6), et pour le suiveur (bonus #59, [D038](../journal/decisions/D038-rotation-des-panneaux.md)) un servomoteur (GPIO 14, signal PWM à 50 Hz produit par le périphérique LEDC, sans bibliothèque) et deux photorésistances est et ouest (GPIO 36 et 39, sur l'ADC1). La simulation tourne dans l'extension Wokwi pour VS Code (`wokwi.toml`, `diagram.json`), avec le binaire compilé par `pio run`.
 
 ```
 firmware/site-device/
 ├── platformio.ini · wokwi.toml · diagram.json
 ├── include/   config.h (constantes partagées), pins.h, readings.h, messages.h, control.h (algorithme de la section 7),
-│              setpoint.h (lecture de la consigne), pilot.h (consigne en vigueur, batterie, état à publier) et
+│              setpoint.h (lecture de la consigne), tracker.h (algorithme du suiveur, lecture de la commande d'orientation, #59), pilot.h (consigne en vigueur, batterie, état à publier) et
 │              enrollment_text.h (corps de la demande, lecture des réponses, empreinte) :
 │              logique pure, sans Arduino ; secrets.example.h (modèle versionné) et secrets.h (ignoré par Git)
 ├── src/       main.cpp (boucle : pilotage chaque seconde, mesure toutes les 5 s, consigne dès réception),
@@ -350,7 +353,7 @@ firmware/site-device/
 
 Le broker est joint par le tunnel `bore` décrit dans `infra/README.md` ([D031](../journal/decisions/D031-tunnel-bore-pour-wokwi.md)). Les paramètres du broker et de l'API d'enrôlement (hôte, port, adresse de l'API, certificat de l'autorité du serveur ; aucun mot de passe, D027) sont dans `include/secrets.h`, généré par `pnpm firmware:secrets` à partir de `infra/.env` et de `infra/mosquitto/generated/ca.crt`. PubSubClient ne publie qu'en QoS 0 : `online` et l'état appliqué (`state`) sont donc publiés en retained QoS 0 (le Last Will, enregistré par le broker, est bien en QoS 1). L'abonnement aux consignes, lui, est en QoS 1 (`subscribe(topic, 1)`). Le tampon MQTT est de 512 octets (`MQTT_BUFFER_SIZE`) : un message entrant ou sortant plus grand serait ignoré, ce qui n'arrive pas avec les messages de la section 6.2 (moins de 320 octets).
 
-La boucle exécute le pilotage **chaque seconde** (`CONTROL_TICK_PERIOD_MS`) : batterie (capacité 10 000 Wh, départ à 50 %), flux, relais et barre de LED ; la mesure part toutes les 5 s avec les valeurs du dernier tick. Une consigne reçue est analysée et appliquée aussitôt (dans la seconde), et son état est publié dans la foulée. Une consigne lisible mais invalide n'est pas adoptée : l'objet répond `rejected` / `invalid_setpoint` pour son identifiant, puis republie l'état de la consigne en vigueur. Une consigne illisible (JSON cassé, identifiant qui n'est pas un UUID) est ignorée et journalisée sur le port série. La consigne retained renvoyée après une reconnexion est appliquée sans republier d'état si elle est identique à celle en vigueur.
+La boucle exécute le pilotage **chaque seconde** (`CONTROL_TICK_PERIOD_MS`) : batterie (capacité 10 000 Wh, départ à 50 %), flux, relais et barre de LED, puis le suiveur (section 8 de `02-uml.md`) ; la mesure part toutes les 5 s avec les valeurs du dernier tick. Une consigne reçue est analysée et appliquée aussitôt (dans la seconde), et son état est publié dans la foulée. Une consigne lisible mais invalide n'est pas adoptée : l'objet répond `rejected` / `invalid_setpoint` pour son identifiant, puis republie l'état de la consigne en vigueur. Une consigne illisible (JSON cassé, identifiant qui n'est pas un UUID) est ignorée et journalisée sur le port série. La consigne retained renvoyée après une reconnexion est appliquée sans republier d'état si elle est identique à celle en vigueur.
 
 Wokwi simule l'ESP32 plus lentement que le temps réel (environ 50 %, moins si le panneau du simulateur est caché). Deux réglages propres au firmware, définis dans `include/config.h` et absents de `constants.ts`, en tiennent compte. Le maintien MQTT (`MQTT_KEEPALIVE_S`) est de 60 s : à 15 s, le PINGREQ arrivait trop tard et le broker coupait la session ; en contrepartie, le broker publie le Last Will `offline` au plus tard 1,5 × 60 = 90 s après un arrêt brutal. L'heure est resynchronisée par NTP toutes les 60 s (`NTP_RESYNC_INTERVAL_MS`, intervalle SNTP de l'ESP-IDF), sans quoi l'horloge de l'objet prendrait un retard croissant et, passé `MAX_CLOCK_DRIFT_S`, l'API remplacerait l'horodatage des mesures par l'heure de réception. Le firmware ne publie aucune mesure tant que l'heure n'est pas valide.
 
@@ -393,8 +396,10 @@ Un seul mécanisme, le push Expo ([D030](../journal/decisions/D030-notifications
 | `solar/{siteCode}/setpoint` | API | Objet | 1 | **oui** | À chaque consigne |
 | `solar/{siteCode}/state` | Objet | API | 1 | **oui** | À la réception d'une consigne et à chaque changement de l'état appliqué |
 | `solar/{siteCode}/status` | Objet (et broker via Last Will) | API | 1 | **oui** | À la connexion ; Last Will à la déconnexion brutale |
+| `solar/{siteCode}/tracker/command` | API | Objet | 1 | **oui** | À chaque commande d'orientation (bonus #59, [D038](../journal/decisions/D038-rotation-des-panneaux.md)) |
+| `solar/{siteCode}/tracker/state` | Objet | API | 1 | **oui** | À la réception d'une commande, puis dès que l'angle s'écarte de 5° du dernier publié |
 
-Abonnements de l'API : `solar/+/measurements`, `solar/+/panels/+/measurements`, `solar/+/state`, `solar/+/status`.
+Abonnements de l'API : `solar/+/measurements`, `solar/+/panels/+/measurements`, `solar/+/state`, `solar/+/status`, `solar/+/tracker/state`.
 
 ### 6.2 Format des messages
 
@@ -489,11 +494,38 @@ Si `timestamp` s'écarte de plus de 5 minutes de l'heure du serveur, l'API le re
 
 Le Last Will est le message fixe `{ "v": 1, "status": "offline" }`.
 
+**`TrackerCommand`** — `solar/{siteCode}/tracker/command` (bonus #59)
+
+| Champ | Type | Description |
+|---|---|---|
+| `v` | entier | `1` |
+| `id` | UUID | Identifiant de la commande en base |
+| `mode` | `tracking` \| `stow` | Suivi du soleil ou position de sécurité (à plat) |
+| `issuedAt` | chaîne ISO 8601 UTC | Date de création |
+
+```json
+{ "v": 1, "id": "6d2b0f8a-3c4e-4b7a-9f1d-8e2c5a7b9d10", "mode": "stow", "issuedAt": "2026-11-27T10:16:00Z" }
+```
+
+**`TrackerState`** — `solar/{siteCode}/tracker/state` (bonus #59)
+
+| Champ | Type | Unité | Bornes | Description |
+|---|---|---|---|---|
+| `v` | entier | | `1` | |
+| `commandId` | UUID ou `null` | | | Commande en vigueur sur l'objet ; `null` s'il n'en a reçu aucune |
+| `mode` | `tracking` \| `stow` | | | Mode appliqué (`tracking` au démarrage) |
+| `angle` | entier | ° | −60 à 60 | Inclinaison des panneaux : négative vers l'est, positive vers l'ouest, 0 à plat |
+| `timestamp` | chaîne ISO 8601 UTC | | | |
+
+```json
+{ "v": 1, "commandId": "6d2b0f8a-3c4e-4b7a-9f1d-8e2c5a7b9d10", "mode": "stow", "angle": 0, "timestamp": "2026-11-27T10:16:01Z" }
+```
+
 ### 6.3 Identifiants sur le broker
 
 | Client | Identifiant MQTT | Droits |
 |---|---|---|
-| Objet (écoute 8883) | `device-site01`, nom commun de son certificat | ACL des objets `infra/mosquitto/devices/acl`, écrite par l'API à l'acceptation : publier sur `solar/SITE01/measurements`, `state`, `status` ; s'abonner à `solar/SITE01/setpoint` |
+| Objet (écoute 8883) | `device-site01`, nom commun de son certificat | ACL des objets `infra/mosquitto/devices/acl`, écrite par l'API à l'acceptation : publier sur `solar/SITE01/measurements`, `state`, `status`, `tracker/state` ; s'abonner à `solar/SITE01/setpoint` et `tracker/command` |
 | Simulateur (écoute 1883) | `simulator` | Fichier `infra/mosquitto/config/acl` : publier sur `solar/SITE01/panels/+/measurements` ; lire `solar/SITE01/measurements`. En mode objet du site, l'objet simulé se connecte à part sur 8883 avec le certificat obtenu par enrôlement (#84), comme l'objet réel |
 | API (écoute 1883) | `api` | Fichier `infra/mosquitto/config/acl` : tous les topics `solar/#` |
 
@@ -529,7 +561,7 @@ Après une modification de l'ACL des objets ou de la liste de révocation, le br
 | 401 | `INVALID_CREDENTIALS` | Mauvais e-mail ou mot de passe |
 | 403 | `FORBIDDEN` | Rôle insuffisant |
 | 404 | `NOT_FOUND` | Ressource inexistante |
-| 409 | `DEVICE_OFFLINE` | Consigne impossible, objet hors ligne |
+| 409 | `DEVICE_OFFLINE` | Consigne ou commande d'orientation impossible, objet hors ligne |
 | 409 | `PANEL_CODE_TAKEN` | Un panneau porte déjà ce code sur le site (ajout d'un panneau, bonus #63) |
 | 409 | `ENROLLMENT_PENDING` | Une demande d'enrôlement d'une autre clé est déjà en attente pour cet objet |
 | 409 | `INVALID_ENROLLMENT_STATE` | Action impossible dans l'état de la demande (accepter ou refuser une demande qui n'est plus en attente, révoquer un certificat qui n'est pas actif) |
@@ -558,6 +590,7 @@ Après une modification de l'ACL des objets ou de la liste de révocation, le br
 | DELETE | `/v1/panels/{id}` | **operator** | | 204 (supprime aussi ses mesures et alertes) |
 | GET | `/v1/panels/{id}/measurements` | viewer | `from`, `to`, `interval` | 200 liste de points moyennés |
 | POST | `/v1/sites/{id}/setpoints` | **operator** | `{ mode, batteryShare }` | 202 `Setpoint` |
+| POST | `/v1/sites/{id}/tracker-commands` | **operator** | `{ mode }` (`tracking` ou `stow`, bonus #59, [D038](../journal/decisions/D038-rotation-des-panneaux.md)) | 202 `TrackerCommand` (409 `DEVICE_OFFLINE` si l'objet est hors ligne) |
 | GET | `/v1/sites/{id}/setpoints` | viewer | `limit`, `before` | 200 page de `Setpoint` |
 | GET | `/v1/alerts` | viewer | `status` (`active`, `resolved`), `siteId`, `limit`, `before` | 200 page d'`Alert` |
 | GET | `/v1/events` | viewer | | 200 flux `text/event-stream` d'événements `StreamEvent` (section 7.4, bonus #60) |
@@ -578,17 +611,18 @@ Les deux routes de l'objet sont publiques (l'objet n'a pas de compte) et limité
 |---|---|
 | `User` | `id`, `email`, `name`, `role` |
 | `SiteSummary` | `id`, `code`, `name`, `latitude`, `longitude`, `deviceStatus`, `latestMeasurement` (ou `null`), `activeAlertCount` |
-| `SiteDetail` | Champs de `SiteSummary` + `peakPowerW`, `batteryCapacityWh`, `maxChargePowerW`, `currentSetpoint` (ou `null`), `controlState` (dernier `ControlState` reçu, ou `null`), `deviceLastSeenAt` |
+| `SiteDetail` | Champs de `SiteSummary` + `peakPowerW`, `batteryCapacityWh`, `maxChargePowerW`, `currentSetpoint` (ou `null`), `controlState` (dernier `ControlState` reçu, ou `null`), `currentTrackerCommand` (ou `null`), `trackerState` (dernier `TrackerState` reçu, ou `null`), `deviceLastSeenAt` |
 | `LatestMeasurement` | `timestamp`, `irradiance`, `production`, `expectedProduction`, `temperature`, `batteryLevel`, `batteryPower`, `gridPower`, `mode`, `simulatedFault` |
 | `PanelSummary` | `id`, `code`, `name`, `latitude` et `longitude` (ou `null` si non positionné), `placed`, `source` (`seed`, `discovered`, `manual`), `status` (`normal`, `alert`, `no_data`), `latestProduction`, `latestTemperature` |
 | `PanelDetail` | Champs de `PanelSummary` + `ratedPowerW`, `expectedProduction`, `activeAlerts` |
 | `Setpoint` | `id`, `mode`, `requestedBatteryShare`, `status`, `appliedBatteryShare`, `rejectionReason`, `author` (`{ id, name }`), `createdAt`, `respondedAt` |
+| `TrackerCommand` | `id`, `mode`, `status` (`sent`, `applied`, `no_response`), `author` (`{ id, name }`), `createdAt`, `respondedAt` |
 | `Alert` | `id`, `type`, `severity`, `message`, `status`, `site` (`{ id, name }`), `panel` (`{ id, name }` ou `null`), `startedAt`, `endedAt` |
 | `StreamEvent` (flux) | `v`, `topic` (`site`, `panels`, `alerts`, `enrollments`), `siteCode` (ou `null`), `at` |
 | `EnrollmentStatus` (objet) | `fingerprint`, `status`, `pendingExpiresAt`, `certificate` (PEM, seulement si `active`, sinon `null`), `certificateExpiresAt` (ou `null`) |
 | `Enrollment` (app) | `id`, `deviceName`, `fingerprint`, `status`, `requestedAt`, `pendingExpiresAt`, `decidedAt`, `decidedBy` (`{ id, name }` ou `null`), `serialNumber`, `certificateExpiresAt`, `revokedAt` |
 
-L'état appliqué courant (`controlState`) est conservé **en mémoire** par l'API (dernier message `state` reçu par site). Au redémarrage de l'API, il est récupéré grâce au message retained du broker.
+L'état appliqué courant (`controlState`) et l'état du suiveur (`trackerState`) sont conservés **en mémoire** par l'API (dernier message `state` et `tracker/state` reçu par site). Au redémarrage de l'API, ils sont récupérés grâce aux messages retained du broker.
 
 ### 7.4 Flux d'événements (bonus #60)
 
@@ -639,6 +673,10 @@ Définies dans `packages/contracts/src/constants.ts`. Les valeurs propres au fir
 | `ENROLLMENT_POLL_PERIOD_S` | 3 | Objet, simulateur (suivi de la demande) |
 | `DEVICE_CERT_DEFAULT_TTL_H` / `DEVICE_CERT_MAX_TTL_H` | 8 / 168 | API, app (durée du certificat d'un objet : 8 h, 24 h ou une semaine) |
 | `STREAM_HEARTBEAT_S` | 15 | API, app (battement du flux d'événements, section 7.4) |
+| `TRACKER_MAX_ANGLE_DEG` / `TRACKER_STOW_ANGLE_DEG` | 60 / 0 | Objet, simulateur, API (bornes de `TrackerState`), app (bonus #59, section 8 de `02-uml.md`) |
+| `TRACKER_STEP_DEG` / `TRACKER_REPORT_STEP_DEG` | 1 / 5 | Objet, simulateur (pas par tick, écart qui déclenche une publication) |
+| `TRACKER_LIGHT_DEADBAND` | 0.05 | Objet, simulateur (zone morte de l'écart d'éclairement) |
+| `TRACKER_RESPONSE_TIMEOUT_S` | 30 | API (planificateur) |
 | Paramètres du site de démo | crête 4 000 W, batterie 10 000 Wh, charge max 3 000 W, facteur 4.0 | Seed, objet |
 
 ## 9. Variables d'environnement
@@ -655,6 +693,7 @@ Aucune valeur secrète n'est versionnée. Chaque application fournit un fichier 
 | api | `MQTT_USERNAME` / `MQTT_PASSWORD` | `api` / `***` | **oui** (mot de passe) |
 | api | `EXPO_ACCESS_TOKEN` | facultatif : jeton d'accès du compte Expo ; sans lui, les notifications partent quand même | **oui** |
 | api | `LOG_LEVEL` | `info` | non |
+| api | `TRUST_PROXY` | `false` (par défaut) ; `true` derrière Caddy sur le VPS ([D028](../journal/decisions/D028-hebergement-vps.md)) : l'adresse du client, base de la limitation de débit par IP, est lue dans `X-Forwarded-For` | non |
 | api | `DEVICE_CA_CERT_PATH` | `../../infra/mosquitto/device-ca/devices-ca.crt` (par défaut) : certificat de l'autorité des objets | non |
 | api | `DEVICE_CA_KEY_PATH` | `../../infra/mosquitto/device-ca/devices-ca.key` (par défaut) : **clé de l'autorité des objets**, lue au moment de signer, jamais journalisée | **oui** (fichier) |
 | api | `BROKER_DEVICES_DIR` | `../../infra/mosquitto/devices` (par défaut) : ACL des objets et liste de révocation écrites par l'API | non |

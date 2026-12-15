@@ -22,7 +22,7 @@ Un membre du groupe souhaite une visualisation 3D du parc. Elle n'est pas attend
 
 ## Décision
 
-Vue 3D en **bonus n°1**, réalisée avec **React Three Fiber** dans un écran dédié de l'app, **après** le socle, avec un budget d'environ **15 h**.
+Vue 3D en **bonus n°1**, réalisée avec **React Three Fiber** dans un écran dédié de l'app, **après** le socle, une fois les écrans du parc terminés.
 
 ## Justification
 

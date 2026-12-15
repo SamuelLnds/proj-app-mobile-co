@@ -158,6 +158,18 @@ describe("écran d'ajout d'un panneau", () => {
     expect(mockReplace.mock.calls[0]![0]).toMatch(/^\/panel\//);
   });
 
+  it("signale un code ou une puissance invalide par un message écrit, pas seulement par la bordure", async () => {
+    await renderAs(OPERATOR);
+    const code = await screen.findByLabelText("Code du panneau");
+    expect(screen.queryByText(/Code invalide/)).toBeNull();
+    await fireEvent.changeText(code, "XYZ");
+    expect(await screen.findByText(/Code invalide/)).toBeTruthy();
+    await fireEvent.changeText(code, "P40");
+    expect(screen.queryByText(/Code invalide/)).toBeNull();
+    await fireEvent.changeText(screen.getByLabelText("Puissance nominale (W)"), "0");
+    expect(await screen.findByText(/Puissance invalide/)).toBeTruthy();
+  });
+
   it("refuse un code déjà présent avec un message clair", async () => {
     await renderAs(OPERATOR);
     await fireEvent.changeText(await screen.findByLabelText("Code du panneau"), "P01");

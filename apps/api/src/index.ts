@@ -19,6 +19,9 @@ import { createMeasurementsRepository } from "./modules/measurements/repository"
 import { createMeasurementsService } from "./modules/measurements/service";
 import { createSetpointsRepository } from "./modules/setpoints/repository";
 import { createSetpointsService } from "./modules/setpoints/service";
+import { createTrackerRepository } from "./modules/tracker/repository";
+import { createTrackerService, type TrackerService } from "./modules/tracker/service";
+import { createTrackerStateStore } from "./modules/tracker/states";
 import { createControlStateStore } from "./modules/sites/control-states";
 import { createPanelsRepository } from "./modules/panels/repository";
 import { createPanelsService } from "./modules/panels/service";
@@ -58,6 +61,15 @@ const setpoints = createSetpointsService(
       : Promise.reject(new Error("Client MQTT non initialisé")),
   alertSink,
 );
+// Suiveur des panneaux (bonus #59, D038) : même publication différée que les consignes.
+const tracker = createTrackerService(
+  createTrackerRepository(database),
+  createTrackerStateStore(),
+  (topic, message, options) =>
+    mqttClient
+      ? mqttClient.publish(topic, message, options)
+      : Promise.reject(new Error("Client MQTT non initialisé")),
+);
 const alertsRepository = createAlertsRepository(database);
 const pushService = createPushService(
   createPushTokensRepository(database),
@@ -82,6 +94,14 @@ const setpointsWithEvents: SetpointsService = {
     return created;
   },
 };
+const trackerWithEvents: TrackerService = {
+  ...tracker,
+  create: async (...args) => {
+    const created = await tracker.create(...args);
+    events.publish("site");
+    return created;
+  },
+};
 const panelsService = createPanelsService(createPanelsRepository(database));
 const panelsWithEvents: PanelsService = {
   ...panelsService,
@@ -89,6 +109,15 @@ const panelsWithEvents: PanelsService = {
     const created = await panelsService.createPanel(...args);
     events.publish("panels");
     return created;
+  },
+  updatePanel: async (...args) => {
+    const updated = await panelsService.updatePanel(...args);
+    events.publish("panels");
+    return updated;
+  },
+  deletePanel: async (...args) => {
+    await panelsService.deletePanel(...args);
+    events.publish("panels");
   },
 };
 const signalEnrollments =
@@ -106,6 +135,13 @@ const enrollmentWithEvents: EnrollmentService = {
   accept: signalEnrollments(enrollment.accept),
   reject: signalEnrollments(enrollment.reject),
   revoke: signalEnrollments(enrollment.revoke),
+  // Signal seulement si une demande ou un certificat vient d'expirer (le planificateur passe
+  // toutes les 10 s).
+  expireStale: async () => {
+    const expired = await enrollment.expireStale();
+    if (expired > 0) events.publish("enrollments");
+    return expired;
+  },
 };
 
 const app = buildServer({
@@ -119,10 +155,11 @@ const app = buildServer({
     service: createAuthService(createAuthRepository(database)),
     jwtSecret: config.JWT_SECRET,
   },
-  sites: createSitesService(createSitesRepository(database), controlStates),
+  sites: createSitesService(createSitesRepository(database), controlStates, tracker),
   panels: panelsWithEvents,
   history: createHistoryService(createHistoryRepository(database)),
   setpoints: setpointsWithEvents,
+  tracker: trackerWithEvents,
   alerts: createAlertsService(alertsRepository),
   push: pushService,
   enrollment: enrollmentWithEvents,
@@ -149,7 +186,14 @@ const measurements = createMeasurementsService(
   app.log,
   devices.recordActivity,
 );
-const stopScheduler = startScheduler(devices, setpoints, app.log, undefined, enrollment);
+const stopScheduler = startScheduler(
+  devices,
+  setpoints,
+  app.log,
+  undefined,
+  enrollmentWithEvents,
+  tracker,
+);
 // La base fait foi : l'ACL des objets et la liste de révocation sont regénérées au démarrage.
 enrollment
   .syncBroker()
@@ -178,6 +222,11 @@ const handleMessage = createMessageHandler(
       controlStates.set(siteCode, state);
       await devices.recordActivityForSiteCode(siteCode, receivedAt);
       await setpoints.recordState(siteCode, state, receivedAt);
+      events.publish("site", siteCode);
+    },
+    trackerState: async (siteCode, state, receivedAt) => {
+      await devices.recordActivityForSiteCode(siteCode, receivedAt);
+      await tracker.recordState(siteCode, state, receivedAt);
       events.publish("site", siteCode);
     },
     deviceStatus: async (siteCode, message, receivedAt) => {
