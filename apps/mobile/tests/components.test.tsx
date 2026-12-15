@@ -1,7 +1,7 @@
 import type { PanelSummary } from "@solar/contracts";
 import { fireEvent, render, screen } from "@testing-library/react-native";
 
-import { Banner, Button, Gauge, Segmented, StatusChip } from "../src/components";
+import { Banner, Button, Gauge, Segmented, StatusChip, TextField } from "../src/components";
 import { ParkPlan } from "../src/components/ParkPlan";
 import { ThemeProvider } from "../src/theme";
 
@@ -22,6 +22,25 @@ describe("composants communs", () => {
       </ThemeProvider>,
     );
     expect(screen.getByText("Refusée : la batterie est pleine")).toBeTruthy();
+  });
+
+  it("écrit l'erreur d'un champ et la lit avec le champ", async () => {
+    await render(
+      <ThemeProvider>
+        <TextField label="Code" value="" invalid errorMessage="Code invalide" />
+      </ThemeProvider>,
+    );
+    expect(screen.getByText("Code invalide")).toBeTruthy();
+    expect(screen.getByLabelText("Code").props.accessibilityHint).toBe("Code invalide");
+  });
+
+  it("n'affiche aucun message pour un champ valide", async () => {
+    await render(
+      <ThemeProvider>
+        <TextField label="Code" value="P21" />
+      </ThemeProvider>,
+    );
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("expose l'état désactivé d'un bouton", async () => {

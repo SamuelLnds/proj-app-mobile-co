@@ -220,6 +220,11 @@ export default function NewPanelScreen() {
             value={codeText}
             onChangeText={setCodeText}
             invalid={codeText.trim() !== "" && !typedCode}
+            errorMessage={
+              codeText.trim() !== "" && !typedCode
+                ? "Code invalide : un P suivi de 2 ou 3 chiffres, par exemple P21."
+                : undefined
+            }
           />
         ) : null}
         {code ? (
@@ -300,6 +305,11 @@ export default function NewPanelScreen() {
           value={powerText}
           onChangeText={setPowerText}
           invalid={!powerValid}
+          errorMessage={
+            powerValid
+              ? undefined
+              : "Puissance invalide : un nombre entier de watts, supérieur à 0."
+          }
         />
       </Card>
 
