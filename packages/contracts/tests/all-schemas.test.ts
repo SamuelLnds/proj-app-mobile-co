@@ -60,8 +60,19 @@ const siteDetail = {
   maxChargePowerW: 3000,
   currentSetpoint: setpointRecord,
   controlState,
+  currentTrackerCommand: null,
+  trackerState: null,
   deviceLastSeenAt: NOW,
 };
+const trackerCommandRecord = {
+  id: ID,
+  mode: "stow",
+  status: "applied",
+  author: { id: ID2, name: "Exploitant" },
+  createdAt: NOW,
+  respondedAt: NOW,
+};
+const trackerState = { v: 1, commandId: ID, mode: "stow", angle: 0, timestamp: NOW };
 const sitePoint = {
   time: NOW,
   irradiance: 800,
@@ -139,6 +150,8 @@ const EXAMPLES: Record<string, Examples> = {
   AlertSeveritySchema: { valid: ["info", "critical"], invalid: ["fatal"] },
   AlertStatusSchema: { valid: ["active", "resolved"], invalid: ["closed"] },
   EnrollmentStatusSchema: { valid: ["pending", "revoked"], invalid: ["accepted"] },
+  TrackerModeSchema: { valid: ["tracking", "stow"], invalid: ["manual"] },
+  TrackerCommandStatusSchema: { valid: ["sent", "no_response"], invalid: ["rejected"] },
   ErrorCodeSchema: { valid: ["NOT_FOUND", "INVALID_CSR"], invalid: ["BOOM"] },
   PanelStatusSchema: { valid: ["normal", "no_data"], invalid: ["broken"] },
   MeasurementIntervalSchema: { valid: ["1m", "1h"], invalid: ["2m"] },
@@ -196,6 +209,21 @@ const EXAMPLES: Record<string, Examples> = {
       { v: 1, status: "offline" },
     ],
     invalid: [{ v: 1, status: "unknown" }],
+  },
+
+  TrackerCommandSchema: {
+    valid: [{ v: 1, id: ID, mode: "stow", issuedAt: NOW }],
+    invalid: [
+      { v: 1, id: ID, mode: "flat", issuedAt: NOW },
+      { v: 1, id: "abc", mode: "stow", issuedAt: NOW },
+    ],
+  },
+  TrackerStateSchema: {
+    valid: [trackerState, { ...trackerState, commandId: null, mode: "tracking", angle: -60 }],
+    invalid: [
+      { ...trackerState, angle: 61 },
+      { ...trackerState, angle: 12.5 },
+    ],
   },
 
   // API : authentification et santé
@@ -279,6 +307,16 @@ const EXAMPLES: Record<string, Examples> = {
   PanelMeasurementSeriesSchema: {
     valid: [[panelPoint]],
     invalid: [[{ ...panelPoint, production: -3 }]],
+  },
+
+  // API : commandes d'orientation (bonus #59)
+  CreateTrackerCommandRequestSchema: {
+    valid: [{ mode: "tracking" }, { mode: "stow" }],
+    invalid: [{ mode: "automatic" }, {}],
+  },
+  TrackerCommandRecordSchema: {
+    valid: [trackerCommandRecord, { ...trackerCommandRecord, status: "sent", respondedAt: null }],
+    invalid: [{ ...trackerCommandRecord, status: "partial" }],
   },
 
   // API : consignes

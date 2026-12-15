@@ -160,6 +160,17 @@ Quand une nouvelle alerte s'ouvre alors que l'app est au premier plan, aucune no
 - **Refus de la localisation** : bandeau `neutral` « Localisation non autorisée » : « La position du téléphone place le panneau sur la carte. Vous pouvez saisir ses coordonnées, ou l'autoriser dans les réglages. » et les deux champs ouverts.
 - **Erreurs** : code déjà présent (« Un panneau P21 existe déjà sur ce site. Placez-le depuis la liste « à positionner » s'il vient d'être détecté. »), code invalide, hors ligne (bouton désactivé). **Lecteur** : bandeau « Réservé aux exploitants », aucun champ.
 
+### Orientation des panneaux (bonus #59)
+
+Carte « Orientation des panneaux » de l'écran Pilotage, sous « Nouvelle consigne ». Aucune maquette dédiée : elle reprend les éléments de la carte « État appliqué ».
+
+- **En-tête** : titre « Orientation des panneaux » et pastille du mode : « Suivi du soleil » (`status-normal`, icône `Sun`), « Position de sécurité » (`neutral`, icône `Lock`), « En attente » (`neutral`, `Clock`) tant que la commande n'est pas confirmée, « Dernier état connu » (`nodata`, `Clock`) quand l'objet est hors ligne.
+- **Ligne d'état** : « Panneaux inclinés de 25° vers l'ouest. », « … vers l'est. », « Panneaux à plat (0°). », ou « Aucun état reçu du suiveur. ». Pendant l'attente : « Commande envoyée à 10:16 (position de sécurité). En attente de la confirmation de l'objet. ».
+- **Boutons** (exploitant seulement) : « Suivre le soleil » et « Position de sécurité », côte à côte ; celui du mode en vigueur est désactivé. Même règles que la consigne : désactivés sans réseau, objet hors ligne ou commande en attente, avec la même phrase d'explication.
+- **Résultat** (bandeau en haut de l'écran) : « Position de sécurité confirmée par l'objet » (`normal`, « Les panneaux sont à plat. ») ou « Suivi du soleil confirmé par l'objet » ; « L'objet n'a pas confirmé la commande » (`critical`, « Elle sera appliquée à son retour. »).
+- **Lecteur** : la carte et l'état restent visibles, sans boutons.
+- La vue 3D de l'écran Carte incline les panneaux de l'angle du suiveur.
+
 ### Vue 3D du parc (bonus #58)
 
 Troisième choix du sélecteur de l'écran Carte : « Plan », « 3D », « Liste ». Aucune maquette dédiée : la vue reprend les éléments du plan.

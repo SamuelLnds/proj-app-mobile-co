@@ -31,6 +31,12 @@ describe("enums", () => {
     ]);
     expect(contracts.AlertSeveritySchema.options).toEqual(["info", "warning", "critical"]);
     expect(contracts.AlertStatusSchema.options).toEqual(["active", "resolved"]);
+    expect(contracts.TrackerModeSchema.options).toEqual(["tracking", "stow"]);
+    expect(contracts.TrackerCommandStatusSchema.options).toEqual([
+      "sent",
+      "applied",
+      "no_response",
+    ]);
     expect(contracts.EnrollmentStatusSchema.options).toEqual([
       "pending",
       "active",

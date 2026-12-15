@@ -40,6 +40,10 @@ unsigned long lastCertificateCheckMs = 0;
 char pendingSetpoint[network::SETPOINT_SLOT_SIZE];
 size_t pendingSetpointLength = 0;
 bool hasPendingSetpoint = false;
+// Commande d'orientation du suiveur (bonus #59), même principe que la consigne.
+char pendingTrackerCommand[network::SETPOINT_SLOT_SIZE];
+size_t pendingTrackerCommandLength = 0;
+bool hasPendingTrackerCommand = false;
 
 bool timeIsValid() { return time(nullptr) > MIN_VALID_EPOCH; }
 
@@ -56,20 +60,31 @@ void startNtp() {
   ntpStartedAtMs = millis();
 }
 
-// Rappel de PubSubClient : le seul abonnement est celui des consignes. Le message est copié tel quel ;
-// un message plus grand que l'emplacement est ignoré (une consigne de l'API fait environ 130 octets).
+// Rappel de PubSubClient : abonnements aux consignes et aux commandes d'orientation. Le message est copié
+// tel quel ; un message plus grand que l'emplacement est ignoré (une consigne de l'API fait environ
+// 130 octets, une commande d'orientation environ 110).
 void onMessage(char *topic, uint8_t *payload, unsigned int length) {
   char setpointTopic[64];
+  char trackerTopic[64];
   buildTopic(setpointTopic, sizeof(setpointTopic), "setpoint");
-  if (strcmp(topic, setpointTopic) != 0) return;
-  if (length >= sizeof(pendingSetpoint)) {
-    Serial.printf("Consigne ignorée : message trop long (%u octets)\n", length);
+  buildTopic(trackerTopic, sizeof(trackerTopic), "tracker/command");
+  const bool isSetpoint = strcmp(topic, setpointTopic) == 0;
+  if (!isSetpoint && strcmp(topic, trackerTopic) != 0) return;
+  char *slot = isSetpoint ? pendingSetpoint : pendingTrackerCommand;
+  if (length >= network::SETPOINT_SLOT_SIZE) {
+    Serial.printf("%s ignorée : message trop long (%u octets)\n",
+                  isSetpoint ? "Consigne" : "Commande d'orientation", length);
     return;
   }
-  memcpy(pendingSetpoint, payload, length);
-  pendingSetpoint[length] = '\0';
-  pendingSetpointLength = length;
-  hasPendingSetpoint = true;
+  memcpy(slot, payload, length);
+  slot[length] = '\0';
+  if (isSetpoint) {
+    pendingSetpointLength = length;
+    hasPendingSetpoint = true;
+  } else {
+    pendingTrackerCommandLength = length;
+    hasPendingTrackerCommand = true;
+  }
 }
 
 // Le Last Will est enregistré auprès du broker à la connexion ; `online` est publié ensuite. L'objet
@@ -102,6 +117,14 @@ bool connectMqtt() {
     Serial.printf("MQTT : abonné à %s (QoS 1)\n", setpointTopic);
   } else {
     Serial.printf("MQTT : abonnement à %s refusé\n", setpointTopic);
+  }
+  // Commandes d'orientation du suiveur (bonus #59), retained elles aussi.
+  char trackerTopic[64];
+  buildTopic(trackerTopic, sizeof(trackerTopic), "tracker/command");
+  if (mqtt.subscribe(trackerTopic, 1)) {
+    Serial.printf("MQTT : abonné à %s (QoS 1)\n", trackerTopic);
+  } else {
+    Serial.printf("MQTT : abonnement à %s refusé\n", trackerTopic);
   }
   return true;
 }
@@ -220,6 +243,14 @@ bool takeSetpoint(char *out, size_t size, size_t &length) {
   memcpy(out, pendingSetpoint, pendingSetpointLength + 1);
   length = pendingSetpointLength;
   hasPendingSetpoint = false;
+  return true;
+}
+
+bool takeTrackerCommand(char *out, size_t size, size_t &length) {
+  if (!hasPendingTrackerCommand || size <= pendingTrackerCommandLength) return false;
+  memcpy(out, pendingTrackerCommand, pendingTrackerCommandLength + 1);
+  length = pendingTrackerCommandLength;
+  hasPendingTrackerCommand = false;
   return true;
 }
 

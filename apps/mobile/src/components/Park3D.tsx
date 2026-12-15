@@ -13,6 +13,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { radius, spacing, typography, useTheme } from "../theme";
 import { parkScene } from "../utils/park-layout";
 import type { Park3DSceneProps } from "./Park3DScene";
+import { describeAngle } from "./TrackerCard";
 
 /**
  * Chargement de la scène three.js, remplaçable dans les tests : elle importe expo-gl, module
@@ -42,6 +43,8 @@ type Park3DProps = {
   panels: PanelSummary[];
   selectedId: string | null;
   onSelect: (panel: PanelSummary) => void;
+  /** Angle du suiveur (bonus #59) : tous les panneaux sont inclinés d'autant ; absent, à plat. */
+  trackerAngle?: number;
 };
 
 /**
@@ -49,7 +52,7 @@ type Park3DProps = {
  * toucher un panneau le sélectionne. Elle n'apporte aucune information de plus que le plan et la
  * liste : le lecteur d'écran est renvoyé vers la vue Liste.
  */
-export function Park3D({ panels, selectedId, onSelect }: Park3DProps) {
+export function Park3D({ panels, selectedId, onSelect, trackerAngle }: Park3DProps) {
   const { colors } = useTheme();
   // Un composant chargé à la demande par affichage : un échec n'est pas gardé pour la suite
   // (le module lui-même reste en cache une fois chargé).
@@ -61,7 +64,9 @@ export function Park3D({ panels, selectedId, onSelect }: Park3DProps) {
   };
   const summary =
     `Vue 3D du parc : ${scene.panels.length} panneaux, dont ${counts.alert} en alerte et ` +
-    `${counts.noData} sans données. Les mêmes informations sont dans la vue Liste.`;
+    `${counts.noData} sans données.` +
+    (trackerAngle !== undefined ? ` Panneaux ${describeAngle(trackerAngle)}.` : "") +
+    " Les mêmes informations sont dans la vue Liste.";
   const message = (text: string) => (
     <View style={[styles.message, { backgroundColor: colors.mapGround }]}>
       <Text style={[typography.body, { color: colors.ink }]}>{text}</Text>
@@ -85,6 +90,7 @@ export function Park3D({ panels, selectedId, onSelect }: Park3DProps) {
             scene={scene}
             colors={colors}
             selectedId={selectedId}
+            trackerAngle={trackerAngle ?? 0}
             onSelect={(id) => {
               const panel = panels.find((p) => p.id === id);
               if (panel) onSelect(panel);

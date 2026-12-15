@@ -21,6 +21,8 @@ import type { HistoryService } from "./modules/history/service";
 import { panelsRoutes } from "./modules/panels/routes";
 import type { PanelsService } from "./modules/panels/service";
 import { setpointsRoutes } from "./modules/setpoints/routes";
+import { trackerRoutes } from "./modules/tracker/routes";
+import type { TrackerService } from "./modules/tracker/service";
 import type { SetpointsService } from "./modules/setpoints/service";
 import { pushRoutes } from "./modules/notifications/routes";
 import type { PushService } from "./modules/notifications/service";
@@ -47,6 +49,8 @@ export interface ServerDependencies {
   panels?: PanelsService;
   history?: HistoryService;
   setpoints?: SetpointsService;
+  /** Commandes d'orientation des panneaux (bonus #59). */
+  tracker?: TrackerService;
   alerts?: AlertsService;
   push?: PushService;
   enrollment?: EnrollmentService;
@@ -63,6 +67,7 @@ export function buildServer({
   panels,
   history,
   setpoints,
+  tracker,
   alerts,
   push,
   enrollment,
@@ -137,6 +142,7 @@ export function buildServer({
       if (panels) panelsRoutes(v1, panels, guards);
       if (history) historyRoutes(v1, history, guards);
       if (setpoints) setpointsRoutes(v1, setpoints, guards);
+      if (tracker) trackerRoutes(v1, tracker, guards);
       if (alerts) alertsRoutes(v1, alerts, guards);
       if (push) pushRoutes(v1, push, guards);
       if (enrollment) enrollmentRoutes(v1, enrollment, guards);

@@ -172,7 +172,7 @@ describe("erreurs", () => {
 });
 
 describe("table des routes (section 7.2)", () => {
-  it("couvre les 24 routes avec méthode, chemin et rôle", () => {
+  it("couvre les 25 routes avec méthode, chemin et rôle", () => {
     const summary = Object.values(ROUTES).map((r) => `${r.method} ${r.path} ${r.role}`);
     expect(summary).toEqual([
       "GET /v1/health none",
@@ -191,6 +191,7 @@ describe("table des routes (section 7.2)", () => {
       "GET /v1/panels/{id}/measurements viewer",
       "POST /v1/sites/{id}/setpoints operator",
       "GET /v1/sites/{id}/setpoints viewer",
+      "POST /v1/sites/{id}/tracker-commands operator",
       "GET /v1/alerts viewer",
       "GET /v1/events viewer",
       "POST /v1/enrollments none",

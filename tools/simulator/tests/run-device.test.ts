@@ -4,6 +4,7 @@ import {
   DeviceStatusSchema,
   SITE_MEASUREMENT_PERIOD_S,
   SiteMeasurementSchema,
+  TrackerStateSchema,
 } from "@solar/contracts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Config } from "../src/config";
@@ -65,7 +66,7 @@ describe("startDeviceMode", () => {
     vi.restoreAllMocks();
   });
 
-  it("à la connexion : publie online (retained, QoS 1), s'abonne aux consignes et publie l'état", () => {
+  it("à la connexion : publie online (retained, QoS 1), s'abonne aux consignes et aux commandes, publie les états", () => {
     const { client, emitter, published, subscriptions } = fakeClient();
     const stop = startDeviceMode(client, "SITE01");
     emitter.emit("connect");
@@ -73,10 +74,68 @@ describe("startDeviceMode", () => {
     const status = published.find((m) => m.topic === "solar/SITE01/status");
     expect(status?.options).toMatchObject({ qos: 1, retain: true });
     expect(DeviceStatusSchema.parse(JSON.parse(status!.payload)).status).toBe("online");
-    expect(subscriptions).toEqual(["solar/SITE01/setpoint"]);
+    expect(subscriptions).toEqual(["solar/SITE01/setpoint", "solar/SITE01/tracker/command"]);
     const state = published.find((m) => m.topic === "solar/SITE01/state");
     expect(state?.options).toMatchObject({ qos: 1, retain: true });
     expect(ControlStateSchema.safeParse(JSON.parse(state!.payload)).success).toBe(true);
+    const tracker = published.find((m) => m.topic === "solar/SITE01/tracker/state");
+    expect(tracker?.options).toMatchObject({ qos: 1, retain: true });
+    expect(TrackerStateSchema.parse(JSON.parse(tracker!.payload))).toMatchObject({
+      commandId: null,
+      mode: "tracking",
+    });
+    stop();
+  });
+
+  it("applique la position de sécurité et la confirme aussitôt (bonus #59)", () => {
+    const { client, emitter, published } = fakeClient();
+    const stop = startDeviceMode(client, "SITE01");
+    // Le suiveur s'oriente d'abord vers le soleil du matin (à l'est).
+    vi.advanceTimersByTime(20_000);
+    const before = published.filter((m) => m.topic === "solar/SITE01/tracker/state");
+    expect(before.length).toBeGreaterThan(0);
+    expect(TrackerStateSchema.parse(JSON.parse(before.at(-1)!.payload)).angle).toBeLessThan(0);
+
+    published.length = 0;
+    const command = {
+      v: 1,
+      id: VALID_SETPOINT.id,
+      mode: "stow",
+      issuedAt: VALID_SETPOINT.issuedAt,
+    };
+    emitter.emit("message", "solar/SITE01/tracker/command", Buffer.from(JSON.stringify(command)));
+    expect(published).toHaveLength(1);
+    expect(published[0]?.options).toMatchObject({ qos: 1, retain: true });
+    expect(TrackerStateSchema.parse(JSON.parse(published[0]!.payload))).toMatchObject({
+      commandId: command.id,
+      mode: "stow",
+      angle: 0,
+    });
+    // À plat, il ne bouge plus.
+    vi.advanceTimersByTime(30_000);
+    expect(published.filter((m) => m.topic === "solar/SITE01/tracker/state")).toHaveLength(1);
+    stop();
+  });
+
+  it("ignore avec un avertissement une commande d'orientation invalide", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { client, emitter, published } = fakeClient();
+    const stop = startDeviceMode(client, "SITE01");
+    emitter.emit("message", "solar/SITE01/tracker/command", Buffer.from("{"));
+    emitter.emit(
+      "message",
+      "solar/SITE01/tracker/command",
+      Buffer.from(
+        JSON.stringify({
+          v: 1,
+          id: VALID_SETPOINT.id,
+          mode: "flat",
+          issuedAt: VALID_SETPOINT.issuedAt,
+        }),
+      ),
+    );
+    expect(published).toHaveLength(0);
+    expect(warn).toHaveBeenCalledTimes(2);
     stop();
   });
 

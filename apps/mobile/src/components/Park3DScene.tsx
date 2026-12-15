@@ -14,10 +14,20 @@ export interface Park3DSceneProps {
   scene: ParkScene;
   colors: ColorTokens;
   selectedId: string | null;
+  /** Angle du suiveur (°) : négatif vers l'est, positif vers l'ouest (bonus #59). */
+  trackerAngle: number;
   onSelect: (panelId: string) => void;
 }
 
-export default function Park3DScene({ scene, colors, selectedId, onSelect }: Park3DSceneProps) {
+export default function Park3DScene({
+  scene,
+  colors,
+  selectedId,
+  trackerAngle,
+  onSelect,
+}: Park3DSceneProps) {
+  // Le suiveur tourne autour de l'axe nord-sud (z) : un angle vers l'ouest (+x) penche la face vers +x.
+  const trackerRotation = (-trackerAngle * Math.PI) / 180;
   const { extent } = scene;
   const statusColor = {
     normal: colors.statusNormal,
@@ -41,7 +51,7 @@ export default function Park3DScene({ scene, colors, selectedId, onSelect }: Par
           <mesh
             key={panel.id}
             position={[panel.x, PANEL_HEIGHT + (selected ? 0.3 : 0), panel.z]}
-            rotation={[PANEL_TILT, 0, 0]}
+            rotation={[PANEL_TILT, 0, trackerRotation]}
             scale={selected ? 1.15 : 1}
             onClick={() => onSelect(panel.id)}
           >

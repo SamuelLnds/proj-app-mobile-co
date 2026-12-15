@@ -5,6 +5,8 @@ import {
   DeviceStatusSchema,
   PanelMeasurementSchema,
   SetpointSchema,
+  TrackerCommandSchema,
+  TrackerStateSchema,
   SiteMeasurementSchema,
 } from "../src/index";
 
@@ -44,6 +46,19 @@ const controlState = {
   timestamp: "2026-11-20T10:16:01Z",
 };
 const deviceStatus = { v: 1, status: "online", firmwareVersion: "0.1.0" };
+const trackerCommand = {
+  v: 1,
+  id: "6d2b0f8a-3c4e-4b7a-9f1d-8e2c5a7b9d10",
+  mode: "stow",
+  issuedAt: "2026-11-27T10:16:00Z",
+};
+const trackerState = {
+  v: 1,
+  commandId: "6d2b0f8a-3c4e-4b7a-9f1d-8e2c5a7b9d10",
+  mode: "stow",
+  angle: 0,
+  timestamp: "2026-11-27T10:16:01Z",
+};
 
 describe("exemples de la section 6.2", () => {
   it("SiteMeasurement", () => {
@@ -62,6 +77,10 @@ describe("exemples de la section 6.2", () => {
     expect(DeviceStatusSchema.safeParse(deviceStatus).success).toBe(true);
     expect(DeviceStatusSchema.safeParse(DEVICE_LAST_WILL).success).toBe(true);
   });
+  it("TrackerCommand et TrackerState (bonus #59)", () => {
+    expect(TrackerCommandSchema.safeParse(trackerCommand).success).toBe(true);
+    expect(TrackerStateSchema.safeParse(trackerState).success).toBe(true);
+  });
 });
 
 describe("version du format", () => {
@@ -71,6 +90,8 @@ describe("version du format", () => {
     ["Setpoint", SetpointSchema, setpoint],
     ["ControlState", ControlStateSchema, controlState],
     ["DeviceStatus", DeviceStatusSchema, deviceStatus],
+    ["TrackerCommand", TrackerCommandSchema, trackerCommand],
+    ["TrackerState", TrackerStateSchema, trackerState],
   ])("%s refuse v différent de 1", (_name, schema, example) => {
     expect(schema.safeParse({ ...example, v: 2 }).success).toBe(false);
     expect(schema.safeParse({ ...example, v: undefined }).success).toBe(false);

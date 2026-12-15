@@ -21,6 +21,10 @@ Avec la source `api`, les routes `/v1/enrollments` de l'API sont utilisées (#81
 
 Écran **Carte**, choix « 3D » (bonus #58, [D013](../../docs/journal/decisions/D013-vue-3d-bonus.md)) : les panneaux positionnés en 3D, colorés selon leur statut ; toucher un panneau le sélectionne. Elle utilise `expo-gl`, module natif : il faut **un nouveau build de développement**. Un build plus ancien affiche « La vue 3D n'est pas disponible dans cette version de l'app » sans planter.
 
+## Orientation des panneaux
+
+Écran **Pilotage**, carte « Orientation des panneaux » (bonus #59, [D038](../../docs/journal/decisions/D038-rotation-des-panneaux.md)) : mode du suiveur (suivi du soleil ou position de sécurité) et angle des panneaux. L'exploitant envoie « Suivre le soleil » ou « Position de sécurité » ; l'écran annonce la confirmation de l'objet, ou son absence après 30 s. La vue 3D de l'écran Carte incline les panneaux du même angle. Avec la source `mock`, l'objet simulé confirme la commande après 1,5 s.
+
 ## Mise à jour en direct (flux d'événements)
 
 Avec la source `api`, l'app ouvre le flux `GET /v1/events` de l'API (bonus #60, [D037](../../docs/journal/decisions/D037-flux-evenements-sse.md)) tant que l'utilisateur est connecté, l'app au premier plan et le téléphone en ligne. Chaque signal fait relire aussitôt les données concernées ; les interrogations périodiques passent alors à 60 s. Si le flux se coupe (réseau, redémarrage de l'API, deux battements manqués), elles reprennent aussitôt et l'app rouvre le flux, de 3 s à 30 s d'attente entre deux essais. Avec la source `mock`, aucun flux : l'app interroge comme avant.

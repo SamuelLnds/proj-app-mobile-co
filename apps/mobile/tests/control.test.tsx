@@ -59,6 +59,8 @@ function site(overrides: Partial<SiteDetail> = {}): SiteDetail {
     maxChargePowerW: 3000,
     currentSetpoint: null,
     controlState: null,
+    currentTrackerCommand: null,
+    trackerState: null,
     deviceLastSeenAt: null,
     ...overrides,
   };

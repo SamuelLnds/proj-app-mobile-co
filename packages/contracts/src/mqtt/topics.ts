@@ -11,6 +11,7 @@ export const API_SUBSCRIPTIONS = [
   "solar/+/panels/+/measurements",
   "solar/+/state",
   "solar/+/status",
+  "solar/+/tracker/state",
 ] as const;
 
 function assertSiteCode(siteCode: string): void {
@@ -56,9 +57,27 @@ export function statusTopic(siteCode: string): string {
   return `solar/${siteCode}/status`;
 }
 
+/** `solar/{siteCode}/tracker/command` (bonus #59) */
+export function trackerCommandTopic(siteCode: string): string {
+  assertSiteCode(siteCode);
+  return `solar/${siteCode}/tracker/command`;
+}
+
+/** `solar/{siteCode}/tracker/state` (bonus #59) */
+export function trackerStateTopic(siteCode: string): string {
+  assertSiteCode(siteCode);
+  return `solar/${siteCode}/tracker/state`;
+}
+
 /** Nature d'un topic reconnu. */
 export type TopicKind =
-  "site-measurements" | "panel-measurements" | "setpoint" | "state" | "status";
+  | "site-measurements"
+  | "panel-measurements"
+  | "setpoint"
+  | "state"
+  | "status"
+  | "tracker-command"
+  | "tracker-state";
 
 /** Résultat de l'analyse d'un topic reçu : succès avec les codes extraits, ou erreur explicite. */
 export type ParsedTopic =
@@ -90,6 +109,13 @@ export function parseTopic(topic: string): ParsedTopic {
       return { ok: true, kind: SITE_LEVEL_KINDS[leaf as keyof typeof SITE_LEVEL_KINDS], siteCode };
     }
     return { ok: false, error: `Topic invalide "${topic}" : ressource "${leaf}" inconnue` };
+  }
+
+  if (parts.length === 4 && parts[2] === "tracker") {
+    const leaf = parts[3] ?? "";
+    if (leaf === "command") return { ok: true, kind: "tracker-command", siteCode };
+    if (leaf === "state") return { ok: true, kind: "tracker-state", siteCode };
+    return { ok: false, error: `Topic invalide "${topic}" : ressource "tracker/${leaf}" inconnue` };
   }
 
   if (parts.length === 5 && parts[2] === "panels" && parts[4] === "measurements") {
