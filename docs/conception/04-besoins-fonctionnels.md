@@ -1057,8 +1057,8 @@ M2 (données) et M8 (interface) avancent en parallèle après le socle ; M3 et M
 **Labels :** `type:chore`, `area:mobile`, `priority:core`
 
 **Critères d'acceptation :**
-- [ ] Le profil EAS `preview` produit un APK pointant vers l'API hébergée.
-- [ ] L'APK est installé sur le téléphone de test et le lien est partagé au groupe.
+- [x] Le profil EAS `preview` produit un APK pointant vers l'API hébergée.
+- [x] L'APK est installé sur le téléphone de test et le lien est partagé au groupe.
 
 **Dépend de :** #54
 
@@ -1069,11 +1069,11 @@ M2 (données) et M8 (interface) avancent en parallèle après le socle ; M3 et M
 **À faire :** choisir le fournisseur du VPS ([D028](../journal/decisions/D028-hebergement-vps.md)) ; déployer API, base et broker avec Docker Compose derrière Caddy (HTTPS) ; nom de domaine ajouté à `MQTT_TLS_HOSTS` ; pare-feu limité aux ports 443 et 8883 (SSH par clé uniquement) ; variables d'environnement, migrations et seed.
 
 **Critères d'acceptation :**
-- [ ] `GET https://<domaine>/v1/health` renvoie 200 depuis un réseau extérieur.
+- [x] `GET https://<domaine>/v1/health` renvoie 200 depuis un réseau extérieur.
 - [ ] L'ESP32 de Wokwi se connecte au broker du VPS sans tunnel.
-- [ ] Les ports 1883, 3000 et 5432 ne répondent pas depuis l'extérieur.
+- [x] Les ports 1883, 3000 et 5432 ne répondent pas depuis l'extérieur.
 - [ ] L'API du VPS peut joindre le service Expo (sortie HTTPS) : une alerte arrive sur le téléphone de test.
-- [ ] La procédure de déploiement est documentée.
+- [x] La procédure de déploiement est documentée.
 
 **Dépend de :** M5 terminé
 

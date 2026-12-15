@@ -13,8 +13,8 @@
 
 // API d'enrôlement (D027) : l'objet y demande son certificat client, sans mot de passe. En
 // développement, l'API locale exposée par un second tunnel bore (bore local 3000 --to bore.pub) ;
-// sur le VPS, son adresse HTTPS (définir alors ENROLLMENT_CA_CERT avec la racine publique de son
-// certificat).
+// sur le VPS, son adresse HTTPS : « pnpm firmware:secrets » ajoute alors ENROLLMENT_CA_CERT, les
+// racines publiques de Let's Encrypt (infra/mosquitto/letsencrypt-roots.pem).
 #define ENROLLMENT_URL "http://bore.pub:6801/v1"
 
 // Certificat de l'autorité du projet (infra/mosquitto/generated/ca.crt, public).

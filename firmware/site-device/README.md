@@ -96,6 +96,17 @@ Prérequis : Docker, bore ([`infra/README.md`](../../infra/README.md)), Platform
 11. **Coupure réseau** : arrêter bore (Ctrl+C), attendre le message `MQTT : session perdue`, relancer bore. Si le port a changé, régénérer `secrets.h` et recompiler ; avec `bore local 8883 --to bore.pub --port <port>` le même port est redemandé et la simulation se reconnecte seule, `online` réapparaît.
 12. **Vérification de format sur un message réel** : copier un message reçu à l'étape 6 et le passer à `SiteMeasurementSchema.parse(...)`.
 
+### Variante : broker et API du VPS, sans tunnel (#54)
+
+Le VPS ([D028](../../docs/journal/decisions/D028-hebergement-vps.md)) remplace les deux tunnels : le broker y est publié sur le port **8081** (le réseau de l'hébergeur filtre 8883) et l'API répond en HTTPS. Les étapes 1, 2 et 5 (broker, tunnels, API locale) disparaissent ; l'étape 3 devient :
+
+1. Récupérer le certificat **public** de l'autorité du broker du VPS : `scp solar-vps:/opt/solar/infra/mosquitto/generated/ca.crt <dossier temporaire>/ca.crt`.
+2. Écrire dans `<dossier temporaire>/hosts.env` la seule ligne `MQTT_TLS_HOSTS=localhost,<domaine>` (ne jamais recopier le `.env` du serveur).
+3. `pnpm firmware:secrets --host <domaine> --port 8081 --api-url https://<domaine>/v1 --ca <dossier temporaire>/ca.crt --env <dossier temporaire>/hosts.env`. Avec une adresse en `https`, le script ajoute `ENROLLMENT_CA_CERT` : les racines publiques de Let's Encrypt (`infra/mosquitto/letsencrypt-roots.pem`, ISRG Root X1 et X2), qui servent à l'ESP32 pour vérifier le certificat de l'API.
+4. Recompiler, puis suivre les étapes 6 à 12 avec l'app reliée à l'API du VPS. Le contrôle sans l'app se fait sur le serveur (`ssh solar-vps`, puis `mosquitto_sub` dans le conteneur `mqtt`).
+
+Pour revenir au développement local, régénérer `secrets.h` avec la commande de l'étape 3.
+
 ### Scénario de pilotage (#38, #39, #40), à faire par le binôme
 
 À faire après les étapes 1 à 6, avec l'API et l'app qui tournent (`pnpm --filter api dev`, app Expo connectée en exploitant) et, dans un terminal, le suivi complet des messages avec l'utilisateur `api` (qui peut tout lire) :
