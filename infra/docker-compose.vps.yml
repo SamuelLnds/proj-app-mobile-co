@@ -1,0 +1,10 @@
+# Surcharge du Docker Compose pour le VPS (#54, D028), à combiner avec docker-compose.yml :
+#   docker compose -f docker-compose.yml -f docker-compose.vps.yml up -d
+# Docker publie ses ports en dehors du pare-feu nftables du VPS : la base n'est donc publiée que
+# sur 127.0.0.1, pour l'API qui tourne sur la machine. Le broker garde 1883 sur 127.0.0.1 et
+# 8883 (TLS mutuel) ouvert sur Internet, comme en développement.
+
+services:
+  db:
+    ports: !override
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
