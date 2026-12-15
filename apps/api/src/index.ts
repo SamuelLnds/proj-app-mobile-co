@@ -110,6 +110,15 @@ const panelsWithEvents: PanelsService = {
     events.publish("panels");
     return created;
   },
+  updatePanel: async (...args) => {
+    const updated = await panelsService.updatePanel(...args);
+    events.publish("panels");
+    return updated;
+  },
+  deletePanel: async (...args) => {
+    await panelsService.deletePanel(...args);
+    events.publish("panels");
+  },
 };
 const signalEnrollments =
   <A extends unknown[], R>(call: (...args: A) => Promise<R>) =>
@@ -126,6 +135,13 @@ const enrollmentWithEvents: EnrollmentService = {
   accept: signalEnrollments(enrollment.accept),
   reject: signalEnrollments(enrollment.reject),
   revoke: signalEnrollments(enrollment.revoke),
+  // Signal seulement si une demande ou un certificat vient d'expirer (le planificateur passe
+  // toutes les 10 s).
+  expireStale: async () => {
+    const expired = await enrollment.expireStale();
+    if (expired > 0) events.publish("enrollments");
+    return expired;
+  },
 };
 
 const app = buildServer({
@@ -170,7 +186,14 @@ const measurements = createMeasurementsService(
   app.log,
   devices.recordActivity,
 );
-const stopScheduler = startScheduler(devices, setpoints, app.log, undefined, enrollment, tracker);
+const stopScheduler = startScheduler(
+  devices,
+  setpoints,
+  app.log,
+  undefined,
+  enrollmentWithEvents,
+  tracker,
+);
 // La base fait foi : l'ACL des objets et la liste de révocation sont regénérées au démarrage.
 enrollment
   .syncBroker()
