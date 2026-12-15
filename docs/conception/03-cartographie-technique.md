@@ -279,6 +279,7 @@ apps/mobile/
 ├── assets/images/                # Icône de l'app et écran de lancement (les polices viennent des paquets @expo-google-fonts)
 ├── tests/                        # Tests Jest (jest.config.js) : écrans, composants, sources de données, stockage
 ├── app.config.ts                 # Configuration Expo (variables d'environnement)
+├── metro.config.js               # Configuration Metro : celle d'Expo, avec `three` résolu vers `three.module.js` (la passerelle `three.cjs` plante au chargement sous React Native, #140)
 └── eas.json                      # Profils de build (chacun lié à l'environnement EAS du même nom)
 ```
 

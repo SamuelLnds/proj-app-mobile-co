@@ -1296,7 +1296,7 @@ Issues ajoutées le 6 novembre 2026 suite à la décision [D020](../journal/deci
 - Reconstruire l'APK `preview` et vérifier la vue 3D sur le téléphone.
 
 **Critères d'acceptation :**
-- [ ] Le bundle Android ne charge plus `three.cjs` (test).
+- [x] Le bundle Android ne charge plus `three.cjs` (test).
 - [ ] Sur le téléphone, la vue 3D s'ouvre avec les 20 panneaux, sans plantage, et l'appui sur un panneau ouvre son détail.
 - [ ] `adb logcat -b crash` ne montre plus d'erreur pour `fr.solar.mobile` après ouverture de la vue 3D.
 

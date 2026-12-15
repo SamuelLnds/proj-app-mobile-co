@@ -41,6 +41,11 @@ L'option la plus cohérente avec la stack (React) et la plus liée aux données.
 - Panneaux en boîtes simples (1,7 m × 1 m, inclinés de 30°), placés en mètres depuis le centre du parc, couleurs des jetons de la charte selon le statut. Le lecteur d'écran reçoit un résumé (nombre de panneaux, en alerte, sans données) et est renvoyé vers la vue Liste.
 - La fluidité sur le téléphone de test avec les 20 panneaux reste à vérifier sur l'appareil.
 
+## Suivi (#140, 2026-12-15)
+
+- Cause : dans l'APK de production, l'ouverture de la vue 3D levait `TypeError: undefined is not a function`. `@react-three/fiber/native` (version CommonJS) fait `require('three')`, que Metro résout vers `three/build/three.cjs`. Depuis la version 0.187, ce fichier est une passerelle obsolète dont la première instruction est `process.emitWarning`, absente de React Native (présente sous Node, d'où des tests verts). Une erreur levée à l'initialisation d'un module étant fatale en production, le `SceneBoundary` ne pouvait pas l'intercepter.
+- Correction : `apps/mobile/metro.config.js` (configuration Expo par défaut) résout l'import `three` vers `three/build/three.module.js`, sans polyfill global ni changement des conditions de résolution des autres paquets. Un test Jest vérifie cette résolution et la délégation des autres modules.
+
 ## Sources
 
 - <https://r3f.docs.pmnd.rs>
