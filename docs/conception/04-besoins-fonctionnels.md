@@ -1093,7 +1093,7 @@ M2 (données) et M8 (interface) avancent en parallèle après le socle ; M3 et M
 **Labels :** `type:docs`, `priority:core`
 
 **Critères d'acceptation :**
-- [ ] Le scénario couvre les cinq gestes du module et la communication bidirectionnelle (consigne appliquée puis refusée).
+- [x] Le scénario couvre les cinq gestes du module et la communication bidirectionnelle (consigne appliquée puis refusée) : [`scenario-demonstration.md`](../scenario-demonstration.md).
 - [ ] Il a été répété en conditions réelles, avec un plan de secours en cas de panne réseau.
 
 **Dépend de :** #53, #54
