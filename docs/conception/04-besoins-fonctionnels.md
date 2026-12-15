@@ -192,6 +192,7 @@ M2 (données) et M8 (interface) avancent en parallèle après le socle ; M3 et M
 | #143 | Firmware : le contrôle du certificat ne bloque plus l'objet | M9 | firmware, docs |
 | #145 | Robustesse : distinguer broker en panne et objet hors ligne | Livraison | api, mobile |
 | #146 | API : un test de la révocation échoue quand le numéro de série commence par 00 | M9 | api |
+| #148 | Mobile : la vue 3D plante encore au montage de la vue GL | Bonus | mobile |
 
 ---
 
@@ -1386,6 +1387,34 @@ Ce contrôle n'est pas une barrière de sécurité : à la révocation, l'API re
 - [ ] Lint, types et tests passent en CI.
 
 **Dépend de :** — · **Références :** [D035](../journal/decisions/D035-signature-des-certificats-par-l-api.md)
+
+### #148 · Mobile : la vue 3D plante encore au montage de la vue GL
+
+**Labels :** `bug`, `area:mobile`, `priority:bonus`
+
+**Contexte :** la correction de #140 (PR #142, `three` résolu vers `three.module.js`) a supprimé l'erreur JavaScript au chargement du module, mais la vue 3D ferme toujours l'app. APK `preview` compilée le 15 décembre depuis `develop` (`44dffca`), deux plantages relevés par `adb logcat -b crash` à 16 h 50 et 16 h 51. L'erreur est désormais **native** et survient au montage de la vue :
+
+```
+java.lang.IllegalStateException: Didn't find a correct constructor for class ht1
+  at expo.modules.kotlin.views.SimpleViewManagerWrapper.createViewInstance
+  at com.facebook.react.uimanager.ViewManager.createView
+  at com.facebook.react.fabric.mounting.SurfaceMountingManager.createViewUnsafe
+```
+
+`SimpleViewManagerWrapper` instancie par réflexion la classe de vue d'un module Expo ; la vue montée par la scène 3D est la `GLView` d'`expo-gl` (`@react-three/fiber/native`). Le nom `ht1` montre que le code natif est minifié et renommé par R8 dans le build de production. Hypothèse principale : R8 a supprimé ou modifié le constructeur de la classe de vue d'`expo-gl`, que le module retrouve par réflexion. Le JavaScript n'est plus en cause.
+
+**À faire :**
+- Retrouver la classe réelle derrière `ht1` avec le fichier de correspondance R8 du build EAS (`mapping.txt`, ou `retrace` sur la pile) pour confirmer qu'il s'agit de la vue d'`expo-gl`.
+- Corriger, de préférence par une règle de conservation ciblée (`expo-build-properties`, `android.extraProguardRules`, par exemple `-keep class expo.modules.gl.** { *; }`), sinon en vérifiant la compatibilité des versions d'`expo-gl` et d'`expo-modules-core` avec le SDK, en dernier recours en désactivant la minification R8.
+- Reconstruire l'APK `preview` et vérifier la vue 3D sur le téléphone.
+- Mettre à jour la cartographie (dépendances, configuration) et le suivi de [D013](../journal/decisions/D013-vue-3d-bonus.md).
+
+**Critères d'acceptation :**
+- [ ] La classe en cause est identifiée (pile désobfusquée) et la cause est écrite dans le suivi de D013.
+- [ ] Sur le téléphone, la vue 3D s'ouvre avec les 20 panneaux, sans plantage, et l'appui sur un panneau ouvre son détail.
+- [ ] `adb logcat -b crash` ne montre plus d'erreur pour `fr.solar.mobile` après ouverture de la vue 3D.
+
+**Dépend de :** — · **Références :** [#140](#140--mobile--louverture-de-la-vue-3d-fait-planter-lapp), [D013](../journal/decisions/D013-vue-3d-bonus.md)
 
 ## 11. Ajouts suite au changement de broker
 
