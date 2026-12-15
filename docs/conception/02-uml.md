@@ -497,7 +497,12 @@ sequenceDiagram
   B-->>D: Refusé (plus de droits)
   D->>B: Nouvelle connexion avec l'ancien certificat
   B-->>D: Refus pendant la négociation TLS
+  D->>API: Après 3 refus : GET /enrollments/{empreinte}
+  API-->>D: Statut revoked
+  D->>D: Nouvelle clé et nouvelle demande (début de la séquence)
 ```
+
+**Détection côté objet.** Le contrôle du certificat auprès de l'API n'est pas une barrière de sécurité : la révocation est appliquée par le broker (ACL et liste de révocation), qui refuse aussitôt les publications et toute nouvelle connexion. Il sert seulement à ce que l'objet apprenne qu'il est révoqué ou remplacé pour relancer un enrôlement. Il est déclenché **sur événement** : après `MQTT_FAILURES_BEFORE_CHECK` (3) refus de connexion du broker. Un contrôle périodique de **secours**, toutes les heures (`CERTIFICATE_CHECK_PERIOD_MS`), couvre le cas d'un objet révoqué resté connecté ; l'expiration, elle, est vérifiée localement, sans réseau. Chaque contrôle ouvre une connexion TLS que l'ESP32 émulé par Wokwi met plus de 30 s à calculer et qui bloque sa boucle, d'où ce choix ([D039](../journal/decisions/D039-controle-du-certificat-sur-evenement.md)). Un objet révoqué encore connecté peut donc mettre jusqu'à une heure à s'en apercevoir, sans conséquence : il n'a déjà plus aucun droit et chaque reconnexion est refusée, ce qui déclenche le contrôle. Au démarrage, aucun contrôle n'est utile : le certificat vient d'être délivré par l'enrôlement et la clé n'est jamais conservée.
 
 La demande ne contient que des données publiques (nom, clé publique) et le certificat renvoyé l'est aussi : sans la clé privée, restée sur l'objet, il est inutilisable. Le nom ne prouve rien ; c'est la comparaison de l'**empreinte** par l'exploitant qui empêche un tiers d'obtenir un certificat à la place de l'objet. Une demande non traitée expire après 30 min, et deux demandes en attente pour le même nom ne coexistent pas : une nouvelle demande d'une autre clé est refusée (`409 ENROLLMENT_PENDING`) tant que l'exploitant n'a pas refusé la première ou qu'elle n'a pas expiré ; la même demande renvoyée (même empreinte) reçoit la réponse de la première ([D035](../journal/decisions/D035-signature-des-certificats-par-l-api.md)).
 

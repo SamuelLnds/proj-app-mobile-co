@@ -189,6 +189,7 @@ M2 (données) et M8 (interface) avancent en parallèle après le socle ; M3 et M
 | #127 | Mobile : le geste de rafraîchissement met à jour toutes les données de l'écran | M3 | mobile |
 | #140 | Mobile : l'ouverture de la vue 3D fait planter l'app | Bonus | mobile |
 | #141 | Design : logo et icône de l'app | Livraison | design, mobile |
+| #143 | Firmware : le contrôle du certificat ne bloque plus l'objet | M9 | firmware, docs |
 
 ---
 
@@ -1321,6 +1322,29 @@ Issues ajoutées le 6 novembre 2026 suite à la décision [D020](../journal/deci
 - [ ] L'icône reste reconnaissable à petite taille (48 px) et en monochrome (icônes à thème d'Android 13+).
 
 **Dépend de :** — · **Références :** [Charte graphique](05-charte-graphique.md)
+
+### #143 · Firmware : le contrôle du certificat ne bloque plus l'objet
+
+**Labels :** `bug`, `area:firmware`, `priority:core`
+
+**Contexte :** dans Wokwi, l'ESP32 contrôle son certificat auprès de l'API par HTTPS toutes les 30 s (`CERTIFICATE_CHECK_PERIOD_MS`). Chaque contrôle ouvre une connexion TLS vers Caddy (chaîne Let's Encrypt ECDSA P-384). Capture réseau sur le VPS du 15/12/2026 : connexion TCP 16 à 40 ms, traitement de l'API 5 à 10 ms, requête HTTP environ 150 ms, mais **34 à plus de 60 s** de calcul cryptographique côté ESP32 émulé entre la réception de la chaîne et l'envoi de sa clé d'échange. Caddy coupe au-delà de 60 s (3 échecs sur 4 observés). L'appel est bloquant : pendant ce temps, la boucle ne publie plus de mesures (une par minute au lieu d'une toutes les 5 s) et ne lit plus MQTT ; le broker a déjà coupé la session pour maintien dépassé.
+
+Ce contrôle n'est pas une barrière de sécurité : à la révocation, l'API retire l'objet de l'ACL et ajoute son certificat à la liste de révocation, et le broker refuse alors publications et nouvelles connexions. Le contrôle sert seulement à ce que l'objet apprenne qu'il est révoqué ou remplacé et relance un enrôlement.
+
+**À faire :**
+- Garder le contrôle déclenché par un événement : refus répétés de connexion par le broker (`MQTT_FAILURES_BEFORE_CHECK`, 3 refus), qui est le cas d'un objet révoqué ou remplacé. L'expiration reste vérifiée localement, sans réseau.
+- Espacer fortement le contrôle périodique, gardé en secours : `CERTIFICATE_CHECK_PERIOD_MS` passe à 1 h (Wokwi tourne à environ la moitié du temps réel).
+- Documenter le délai de détection d'un objet révoqué encore connecté : au plus la période de secours, sans conséquence puisqu'il n'a déjà plus aucun droit et que toute reconnexion est refusée.
+- Mettre à jour la conception, le README du firmware et le dossier technique ; fiche de décision.
+
+**Critères d'acceptation :**
+- [ ] `CERTIFICATE_CHECK_PERIOD_MS` vaut 1 h dans `config.h`, avec un commentaire qui explique le choix.
+- [ ] Le contrôle déclenché après 3 refus de connexion du broker est conservé et documenté.
+- [ ] L'UML (séquence 4.7), la cartographie technique, le README du firmware et le dossier technique sont à jour.
+- [ ] Une fiche de décision donne les mesures, les options écartées et le choix retenu.
+- [ ] Vérification dans Wokwi : mesures publiées toutes les 5 s simulées environ, sans trou d'une minute, et capture réseau sans poignée de main HTTPS toutes les 30 s.
+
+**Dépend de :** — · **Références :** [#83](#83--firmware--enrôlement-et-connexion-par-certificat), [D027](../journal/decisions/D027-certificat-objet-et-enrolement.md), [D035](../journal/decisions/D035-signature-des-certificats-par-l-api.md), [UML, section 4.7](02-uml.md)
 
 ## 11. Ajouts suite au changement de broker
 

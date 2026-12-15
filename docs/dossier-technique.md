@@ -50,7 +50,7 @@ Session sur le VPS du 15 décembre 2026, de 10 h à 15 h (heure de Paris) : API,
 | Écart entre mesures du site | 5,01 s en médiane, 5,03 s au 95e centile ; 10 % de mesures manquantes, dues aux bascules entre simulateur et ESP32 et aux redémarrages de Wokwi (écart maximal 309 s) | 5 s |
 | Écart entre mesures des panneaux | 10,00 s en médiane, 10,01 s au 95e centile, 1,6 % manquantes (20 panneaux, 25 600 mesures) | 10 s |
 | Détection d'un objet hors ligne | 3,9 s et 2,2 s : arrêt de Wokwi, signalé aussitôt par le message de dernière volonté (Last Will) du broker, sans attendre les 60 s de silence | moins de 70 s |
-| Commande d'orientation (bonus #59) | 85 s pour l'ESP32 de Wokwi, passée par `no_response` au bout de 30 s : la boucle du firmware est ralentie par Wokwi et par la vérification de son certificat | |
+| Commande d'orientation (bonus #59) | 85 s pour l'ESP32 de Wokwi, passée par `no_response` au bout de 30 s : la boucle du firmware est ralentie par Wokwi et par la vérification de son certificat (34 à plus de 60 s de calcul TLS toutes les 30 s ; contrôle désormais sur événement et toutes les heures en secours, [D039](journal/decisions/D039-controle-du-certificat-sur-evenement.md), #143) | |
 | Temps de réponse de l'API | médiane de 4,7 à 12 ms et 95e centile sous 71 ms pour les lectures (`GET /v1/sites/{id}` 10,2 ms et 70,5 ms ; `GET /v1/sites/{id}/panels` 29,4 ms et 52,8 ms) ; `POST /v1/auth/login` 194 ms en médiane (hachage argon2id, voulu lent) ; `POST /v1/enrollments/{id}/accept` 284 ms en médiane (signature du certificat et rechargement du broker) | |
 | Volume | `panel_measurements` 25 600 lignes, 3,7 MB ; `site_measurements` 2 338 lignes, 808 kB | |
 
