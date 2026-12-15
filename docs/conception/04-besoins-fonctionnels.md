@@ -191,6 +191,7 @@ M2 (données) et M8 (interface) avancent en parallèle après le socle ; M3 et M
 | #141 | Design : logo et icône de l'app | Livraison | design, mobile |
 | #143 | Firmware : le contrôle du certificat ne bloque plus l'objet | M9 | firmware, docs |
 | #145 | Robustesse : distinguer broker en panne et objet hors ligne | Livraison | api, mobile |
+| #146 | API : un test de la révocation échoue quand le numéro de série commence par 00 | M9 | api |
 
 ---
 
@@ -1339,10 +1340,10 @@ Ce contrôle n'est pas une barrière de sécurité : à la révocation, l'API re
 - Mettre à jour la conception, le README du firmware et le dossier technique ; fiche de décision.
 
 **Critères d'acceptation :**
-- [ ] `CERTIFICATE_CHECK_PERIOD_MS` vaut 1 h dans `config.h`, avec un commentaire qui explique le choix.
-- [ ] Le contrôle déclenché après 3 refus de connexion du broker est conservé et documenté.
-- [ ] L'UML (séquence 4.7), la cartographie technique, le README du firmware et le dossier technique sont à jour.
-- [ ] Une fiche de décision donne les mesures, les options écartées et le choix retenu.
+- [x] `CERTIFICATE_CHECK_PERIOD_MS` vaut 1 h dans `config.h`, avec un commentaire qui explique le choix.
+- [x] Le contrôle déclenché après 3 refus de connexion du broker est conservé et documenté.
+- [x] L'UML (séquence 4.7), la cartographie technique, le README du firmware et le dossier technique sont à jour.
+- [x] Une fiche de décision donne les mesures, les options écartées et le choix retenu.
 - [ ] Vérification dans Wokwi : mesures publiées toutes les 5 s simulées environ, sans trou d'une minute, et capture réseau sans poignée de main HTTPS toutes les 30 s.
 
 **Dépend de :** — · **Références :** [#83](#83--firmware--enrôlement-et-connexion-par-certificat), [D027](../journal/decisions/D027-certificat-objet-et-enrolement.md), [D035](../journal/decisions/D035-signature-des-certificats-par-l-api.md), [UML, section 4.7](02-uml.md)
@@ -1367,6 +1368,24 @@ Ce contrôle n'est pas une barrière de sécurité : à la révocation, l'API re
 - [x] Le diagramme d'états de l'objet, les règles d'alerte, la cartographie et la charte sont à jour.
 
 **Dépend de :** — · **Références :** [UML, séquence 4.4 et diagramme 5.2](02-uml.md), [Cartographie, sections 5 et 8](03-cartographie-technique.md), [#37](#37--mobile--affichage-sans-réseau), [#111](#111--mobile--suspendre-les-rafraîchissements-en-arrière-plan)
+
+### #146 · API : un test de la révocation échoue quand le numéro de série commence par 00
+
+**Labels :** `bug`, `type:test`, `area:api`, `priority:core`
+
+**Contexte :** le test « révocation : droits retirés de l'ACL, numéro de série dans la liste de révocation » (`apps/api/src/modules/enrollment/enrollment.test.ts`, vers la ligne 491) échoue de temps en temps en CI ; une relance suffit (PR #142, 15 décembre : `expected [ 'fc4044…' ] to deeply equal [ '00fc4044…' ]`). `randomSerialNumber()` (`apps/api/src/modules/enrollment/authority.ts`) tire 16 octets et met seulement le premier bit à 0 : environ une fois sur 128, le premier octet vaut `0x00`. L'encodage DER d'un entier interdit ce zéro de tête : le certificat et la liste de révocation portent donc `fc4044…`, alors que la base et la réponse de l'API gardent `00fc4044…`. Le broker compare des nombres, donc la révocation fonctionne, mais le numéro enregistré n'est pas celui du certificat.
+
+**À faire :**
+- Tirer un numéro dont le premier octet est compris entre `0x01` et `0x7f` (positif et sans zéro de tête), pour que la base, la réponse de l'API, le certificat et la liste de révocation portent la même chaîne.
+- Ajouter un test de `randomSerialNumber()` qui force le cas d'un premier octet nul (générateur simulé) et vérifie que le numéro garde 32 caractères hexadécimaux sans `00` en tête.
+- Vérifier que le modèle de données (`01-modele-donnees.md`, colonne du numéro de série) décrit bien ce format, sinon le préciser.
+
+**Critères d'acceptation :**
+- [ ] `randomSerialNumber()` ne produit plus de numéro commençant par `00` (test avec un générateur simulé).
+- [ ] Le test de la révocation compare le numéro de la base à celui de la liste de révocation sans échec aléatoire.
+- [ ] Lint, types et tests passent en CI.
+
+**Dépend de :** — · **Références :** [D035](../journal/decisions/D035-signature-des-certificats-par-l-api.md)
 
 ## 11. Ajouts suite au changement de broker
 
