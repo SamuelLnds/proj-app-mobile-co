@@ -88,4 +88,4 @@ Mise à jour : `runuser -u solar -- git pull`, `pnpm install --frozen-lockfile -
 
 Les mots de passe des comptes de démonstration sont dans `apps/api/.env` du serveur, lisible seulement par `root` et `solar`. Pour les lire, se connecter au serveur soi-même.
 
-**Broker TLS sur 8081** : le réseau de l'hébergeur ne laisse entrer que certains ports (relevé du 15 décembre, de 1 à 10000 : 20, 21, 53, 81, 110, 143, 443, 465, 587, 993, 995, 5804, 8080 et 8081) ; 8883 n'en fait pas partie. Sur le VPS, le broker est donc publié sur 8081 (`MQTTS_PORT=8081`, l'écoute TLS mutuel du conteneur reste 8883) et l'ESP32 s'y connecte directement : `pnpm firmware:secrets --host <domaine> --port 8081`.
+**Broker TLS sur 8081** : le réseau de l'hébergeur ne laisse entrer que certains ports (relevé du 15 décembre, de 1 à 10000 : 20, 21, 53, 81, 110, 143, 443, 465, 587, 993, 995, 5804, 8080 et 8081) ; 8883 n'en fait pas partie. Sur le VPS, le broker est donc publié sur 8081 (`MQTTS_PORT=8081`, l'écoute TLS mutuel du conteneur reste 8883) et l'ESP32 s'y connecte directement. Secrets du firmware : voir la variante « VPS » du [README du firmware](../firmware/site-device/README.md).

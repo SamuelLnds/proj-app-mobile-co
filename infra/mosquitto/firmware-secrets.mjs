@@ -5,11 +5,15 @@
 // le firmware obtiendra par enrôlement (#83). D'ici là, le fichier généré ne se connecte pas.
 //
 // Usage : pnpm firmware:secrets --host bore.pub --port 41234 --api-url http://bore.pub:41235/v1
+//   VPS : pnpm firmware:secrets --host <domaine> --port 8081 --api-url https://<domaine>/v1 \
+//         --ca <ca.crt du VPS> --env <fichier contenant MQTT_TLS_HOSTS du VPS>
 //   --host     hôte du tunnel (doit figurer dans MQTT_TLS_HOSTS, sinon le certificat sera refusé) ; défaut : bore.pub
 //   --port     port TLS distant attribué par bore ; défaut : 8883
 //   --api-url  adresse de l'API d'enrôlement vue par l'objet (second tunnel bore vers le port 3000) ;
 //              défaut : http://bore.pub:6801/v1
-//   --env, --ca, --out  chemins alternatifs (tests)
+//   --api-ca   racines publiques du certificat HTTPS de l'API, utilisées seulement si --api-url est
+//              en https ; défaut : infra/mosquitto/letsencrypt-roots.pem (ISRG Root X1 et X2)
+//   --env, --ca, --out  chemins alternatifs (tests, ou fichiers récupérés du VPS)
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -32,6 +36,7 @@ const { values: args } = parseArgs({
     "api-url": { type: "string", default: "http://bore.pub:6801/v1" },
     env: { type: "string", default: join(root, "infra", ".env") },
     ca: { type: "string", default: join(here, "generated", "ca.crt") },
+    "api-ca": { type: "string", default: join(here, "letsencrypt-roots.pem") },
     out: {
       type: "string",
       default: join(root, "firmware", "site-device", "include", "secrets.h"),
@@ -79,6 +84,19 @@ if (!ca.startsWith("-----BEGIN CERTIFICATE-----") || ca.includes(')EOF"')) {
   fail("Le fichier ca.crt n'est pas un certificat PEM valide.");
 }
 
+// API en HTTPS (VPS, D028) : l'ESP32 vérifie son certificat avec les racines publiques données.
+let apiCa = null;
+if (apiUrl.startsWith("https://")) {
+  if (!existsSync(args["api-ca"])) fail(`Racines ${args["api-ca"]} introuvables.`);
+  const blocks = readFileSync(args["api-ca"], "utf8").match(
+    /-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----/g,
+  );
+  if (!blocks || blocks.some((block) => block.includes(')EOF"'))) {
+    fail(`Le fichier ${args["api-ca"]} ne contient pas de certificat PEM valide.`);
+  }
+  apiCa = blocks.join("\n");
+}
+
 // Échappement d'une chaîne C
 const cString = (value) => `"${value.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
 
@@ -97,7 +115,17 @@ const content = `// Généré par « pnpm firmware:secrets » : NE PAS VERSIONNE
 static const char MQTT_CA_CERT[] = R"EOF(
 ${ca}
 )EOF";
-`;
+${
+  apiCa
+    ? `
+// Racines publiques du certificat HTTPS de l'API (Let's Encrypt).
+#define ENROLLMENT_CA_CERT ENROLLMENT_ROOTS
+static const char ENROLLMENT_ROOTS[] = R"EOF(
+${apiCa}
+)EOF";
+`
+    : ""
+}`;
 
 mkdirSync(dirname(args.out), { recursive: true });
 writeFileSync(args.out, content);
