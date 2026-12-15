@@ -1,11 +1,13 @@
 import {
   type AcceptEnrollmentRequest,
   DEFAULT_PAGE_LIMIT,
+  MAX_PAGE_LIMIT,
   SITE_MEASUREMENT_PERIOD_S,
   type AlertStatus,
   type CreatePanelRequest,
   type CreateSetpointRequest,
   type CreateTrackerCommandRequest,
+  type EnrollmentPage,
   type MeasurementInterval,
   type UpdatePanelRequest,
 } from "@solar/contracts";
@@ -187,6 +189,21 @@ export function useAlerts(status?: AlertStatus, options?: { enabled?: boolean })
 }
 
 /**
+ * Demandes en attente et objets actifs, obtenus par deux requêtes filtrées par statut : la liste
+ * est triée par date décroissante, un objet actif disparaîtrait de la première page après de
+ * nombreuses demandes plus récentes (le simulateur en crée une à chaque redémarrage).
+ */
+export async function fetchOpenEnrollments(): Promise<EnrollmentPage> {
+  const [pending, active] = await Promise.all([
+    dataSource.listEnrollments({ status: "pending", limit: MAX_PAGE_LIMIT }),
+    dataSource.listEnrollments({ status: "active", limit: MAX_PAGE_LIMIT }),
+  ]);
+  const byId = new Map([...pending.items, ...active.items].map((e) => [e.id, e]));
+  const items = [...byId.values()].sort((a, b) => b.requestedAt.localeCompare(a.requestedAt));
+  return { items, next: null };
+}
+
+/**
  * Demandes d'enrôlement et certificats des objets (exploitant seulement : la route renvoie 403 à
  * un lecteur). Pas de copie locale : les décisions demandent le réseau, et une demande en
  * attente expire en 30 min.
@@ -195,7 +212,7 @@ export function useEnrollments(options?: { enabled?: boolean }) {
   return useQuery({
     enabled: options?.enabled ?? true,
     queryKey: queryKeys.enrollments,
-    queryFn: () => dataSource.listEnrollments({ limit: 50 }),
+    queryFn: fetchOpenEnrollments,
     refetchInterval: () => liveInterval(REFRESH_MS),
   });
 }
