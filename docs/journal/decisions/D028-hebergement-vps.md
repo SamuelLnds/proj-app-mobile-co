@@ -36,3 +36,10 @@ C'est la seule option qui donne une adresse publique stable au broker sans servi
 - Le nom de domaine du VPS est ajouté à `MQTT_TLS_HOSTS` ; le firmware embarque le certificat de l'autorité du projet (broker) et la racine publique de Let's Encrypt (API).
 - Issue #54 : déployer aussi le broker, configurer pare-feu et SSH, documenter la procédure. Issue #65 : le tunnel devient une solution temporaire.
 - Le fournisseur du VPS reste à choisir (cartographie, section 11).
+
+## Suivi (15 décembre)
+
+- Le VPS est fourni avec le sous-domaine `samuel-landais.angers.mds-project.fr` : c'est un conteneur LXC Debian 12, dans lequel Docker fonctionne.
+- L'API tourne sur la machine sous systemd, et non dans Docker Compose. Elle garde ainsi l'arborescence du développement : chemins de l'autorité des objets et rechargement du broker par `docker compose exec`, sans monter la socket Docker dans un conteneur. La base et le broker restent dans Docker Compose ; Caddy est installé sur la machine.
+- Le port 80 reste fermé : Caddy obtient son certificat par le défi TLS-ALPN sur 443.
+- Le réseau de l'hébergeur bloque les connexions entrantes sur 8883. Tant qu'il n'est pas ouvert, le tunnel bore reste nécessaire pour l'ESP32. La procédure est dans `infra/README.md`.

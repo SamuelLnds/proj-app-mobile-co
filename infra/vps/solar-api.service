@@ -15,6 +15,9 @@ User=solar
 Group=solar
 WorkingDirectory=/opt/solar/apps/api
 ExecStart=/opt/solar/apps/api/node_modules/.bin/tsx --env-file=.env src/index.ts
+# ProtectHome masque /home/solar : la configuration du client docker est placée dans le /tmp
+# privé du service, sinon docker ne trouve plus le greffon compose.
+Environment=DOCKER_CONFIG=/tmp/docker
 Restart=on-failure
 RestartSec=5
 NoNewPrivileges=true

@@ -53,3 +53,39 @@ L'ESP32 simulé par Wokwi (offre gratuite) ne joint que des services accessibles
 - Tant que le tunnel est ouvert, le port est joignable par n'importe qui sur Internet : il n'accepte que les certificats d'objet signés par le projet. Fermer le tunnel (Ctrl+C) dès que la démonstration est finie.
 - **L'ESP32 n'a pas de mot de passe** : il demande son certificat à l'API par un **second tunnel** (`bore local 3000 --to bore.pub`), dont l'adresse est passée à `pnpm firmware:secrets --api-url` (#83). Ce tunnel expose l'API en HTTP : la demande et le certificat sont publics, mais fermer aussi ce tunnel après la démonstration.
 - Si le tunnel est instable, le repli est la passerelle privée de Wokwi (abonnement Hobby) ou un vrai ESP32 ; le noter alors dans le journal.
+
+## Déploiement sur le VPS (#54)
+
+Hébergement de démonstration ([D028](../docs/journal/decisions/D028-hebergement-vps.md)) : `samuel-landais.angers.mds-project.fr`, Debian 12 en conteneur LXC. La base et le broker tournent dans Docker Compose ; l'API tourne **sur la machine**, sous systemd, dans le dépôt cloné en `/opt/solar` : même arborescence qu'en développement, donc chemins de l'autorité des objets et rechargement du broker par défaut. Caddy, installé sur la machine, fait le HTTPS.
+
+| Fichier                       | Rôle                                                                                           | Copié dans             |
+| ----------------------------- | ---------------------------------------------------------------------------------------------- | ---------------------- |
+| `docker-compose.vps.yml`      | Surcharge : la base n'est publiée que sur 127.0.0.1                                            | (utilisé sur place)    |
+| `vps/Caddyfile`               | Proxy HTTPS vers 127.0.0.1:3000, certificat Let's Encrypt par le défi TLS-ALPN (port 80 fermé) | `/etc/caddy/Caddyfile` |
+| `vps/solar-api.service`       | API, compte `solar` (groupe `docker` pour recharger le broker)                                 | `/etc/systemd/system/` |
+| `vps/solar-simulator.service` | Simulateur des panneaux, démarré à la main pendant la démonstration                            | `/etc/systemd/system/` |
+
+### Préparation du serveur (une fois)
+
+1. **SSH** : clé uniquement, dans `/etc/ssh/sshd_config.d/10-solar-hardening.conf` (`PasswordAuthentication no`, `KbdInteractiveAuthentication no`, `PermitRootLogin prohibit-password`, `MaxAuthTries 3`), puis `sshd -t && systemctl reload ssh`. Tester une nouvelle connexion par clé avant de fermer la session ouverte.
+2. **Paquets** : Docker et le greffon compose (dépôt officiel Docker), `unattended-upgrades` (mises à jour de sécurité automatiques), Node.js 22 (dépôt NodeSource) puis `corepack enable`, `git`, `build-essential`, Caddy (dépôt officiel Caddy).
+3. **Pare-feu** : table nftables `inet solar_filter` (`/etc/nftables.d/solar-filter.nft`), entrée refusée sauf 22, 443 et 8883, chargée au démarrage par un service `solar-firewall`. Appliquer avec un retour arrière programmé (`sleep 120; nft delete table inet solar_filter` en arrière-plan), vérifier une nouvelle connexion SSH, puis annuler le retour arrière. **Docker publie ses ports hors de cette table** : ne jamais publier 1883, 3000 ou 5432 ailleurs que sur 127.0.0.1.
+4. **Compte et dépôt** : `useradd --system --create-home --shell /usr/sbin/nologin solar`, `usermod -aG docker solar`, dépôt cloné par `solar` dans `/opt/solar`, puis `pnpm install --frozen-lockfile --filter api... --filter simulator...`.
+
+### Déploiement
+
+Toutes les commandes en `root` dans `/opt/solar`, celles du dépôt exécutées par le compte `solar` (`runuser -u solar -- …`).
+
+1. **Secrets**, générés sur place et jamais affichés (`openssl rand`, fichiers en `0600` appartenant à `solar`) : `infra/.env` (mots de passe de la base et des clients MQTT, `MQTT_TLS_HOSTS=localhost,<domaine>`), `apps/api/.env` (`NODE_ENV=production`, `TRUST_PROXY=true`, `DATABASE_URL` vers `127.0.0.1:5432`, `JWT_SECRET`, mot de passe MQTT de `api`, mots de passe du seed) et `tools/simulator/.env` (mot de passe MQTT de `simulator`).
+2. **Broker** : `node infra/mosquitto/setup.mjs`, puis `chown -R solar:solar infra/mosquitto`.
+3. **Base et broker** : dans `infra/`, `docker compose -f docker-compose.yml -f docker-compose.vps.yml up -d`.
+4. **Migrations et seed** : dans `apps/api/`, `node_modules/.bin/tsx --env-file=.env src/db/migrate.ts`, puis `src/db/seed.ts`.
+5. **API** : copier `infra/vps/solar-api.service` et `solar-simulator.service` dans `/etc/systemd/system/`, `systemctl daemon-reload && systemctl enable --now solar-api`. Le journal (`journalctl -u solar-api`) doit afficher « ACL des objets et liste de révocation du broker à jour ».
+6. **HTTPS** : copier `infra/vps/Caddyfile` dans `/etc/caddy/Caddyfile`, déclarer le domaine dans `/etc/systemd/system/caddy.service.d/solar.conf` (`[Service]` puis `Environment=SOLAR_DOMAIN=<domaine>`), puis `systemctl daemon-reload && systemctl restart caddy`.
+7. **Vérifier** : `curl https://<domaine>/v1/health` renvoie 200 depuis un autre réseau.
+
+Mise à jour : `runuser -u solar -- git pull`, `pnpm install --frozen-lockfile --filter api... --filter simulator...`, migrations, puis `systemctl restart solar-api`.
+
+Les mots de passe des comptes de démonstration sont dans `apps/api/.env` du serveur, lisible seulement par `root` et `solar`. Pour les lire, se connecter au serveur soi-même.
+
+**Port 8883 bloqué par l'hébergeur** : au 15 décembre, les connexions entrantes sur 8883 n'atteignent pas le serveur (aucun paquet capturé) alors que 22 et 443 passent. Le blocage est sur le réseau de l'hébergeur, pas dans le pare-feu du VPS. Tant qu'il n'est pas levé, l'ESP32 de Wokwi joint le broker par un tunnel bore.
