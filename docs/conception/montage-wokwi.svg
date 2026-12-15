@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 700" width="1120" height="700" font-family="sans-serif" role="img" aria-labelledby="t d">
+<title id="t">Montage Wokwi de l'objet du site</title>
+<desc id="d">Composants du montage Wokwi disposés comme dans le simulateur, chacun relié par un trait à une explication de son rôle, de ce qu'il envoie ou reçoit.</desc>
+<rect width="1120" height="700" fill="#ffffff"/>
+<rect x="310" y="40" width="160" height="44" fill="#ffffff" stroke="#222222" stroke-width="1.2"/>
+<text x="390.0" y="55.0" font-size="13" font-weight="bold" fill="#222222" text-anchor="middle" dominant-baseline="central">Photorésistance est</text>
+<text x="390.0" y="71.0" font-size="11" fill="#555555" text-anchor="middle" dominant-baseline="central">GPIO 36</text>
+<rect x="480" y="90" width="120" height="44" fill="#ffffff" stroke="#222222" stroke-width="1.2"/>
+<text x="540.0" y="105.0" font-size="13" font-weight="bold" fill="#222222" text-anchor="middle" dominant-baseline="central">Servomoteur</text>
+<text x="540.0" y="121.0" font-size="11" fill="#555555" text-anchor="middle" dominant-baseline="central">GPIO 14</text>
+<rect x="650" y="40" width="165" height="44" fill="#ffffff" stroke="#222222" stroke-width="1.2"/>
+<text x="732.5" y="55.0" font-size="13" font-weight="bold" fill="#222222" text-anchor="middle" dominant-baseline="central">Photorésistance ouest</text>
+<text x="732.5" y="71.0" font-size="11" fill="#555555" text-anchor="middle" dominant-baseline="central">GPIO 39</text>
+<rect x="340" y="170" width="150" height="44" fill="#ffffff" stroke="#222222" stroke-width="1.2"/>
+<text x="415.0" y="185.0" font-size="13" font-weight="bold" fill="#222222" text-anchor="middle" dominant-baseline="central">Photorésistance</text>
+<text x="415.0" y="201.0" font-size="11" fill="#555555" text-anchor="middle" dominant-baseline="central">GPIO 34</text>
+<rect x="520" y="170" width="120" height="44" fill="#ffffff" stroke="#222222" stroke-width="1.2"/>
+<text x="580.0" y="185.0" font-size="13" font-weight="bold" fill="#222222" text-anchor="middle" dominant-baseline="central">Potentiomètre</text>
+<text x="580.0" y="201.0" font-size="11" fill="#555555" text-anchor="middle" dominant-baseline="central">GPIO 35</text>
+<rect x="670" y="160" width="120" height="44" fill="#ffffff" stroke="#222222" stroke-width="1.2"/>
+<text x="730.0" y="175.0" font-size="13" font-weight="bold" fill="#222222" text-anchor="middle" dominant-baseline="central">Sonde DS18B20</text>
+<text x="730.0" y="191.0" font-size="11" fill="#555555" text-anchor="middle" dominant-baseline="central">GPIO 4</text>
+<rect x="660" y="232" width="130" height="34" fill="#ffffff" stroke="#222222" stroke-width="1.2"/>
+<text x="725.0" y="249.0" font-size="13" font-weight="bold" fill="#222222" text-anchor="middle" dominant-baseline="central">Résistance 4,7 kΩ</text>
+<rect x="500" y="300" width="120" height="170" fill="#ffffff" stroke="#222222" stroke-width="1.2"/>
+<text x="560.0" y="378.0" font-size="13" font-weight="bold" fill="#222222" text-anchor="middle" dominant-baseline="central">ESP32</text>
+<text x="560.0" y="394.0" font-size="11" fill="#555555" text-anchor="middle" dominant-baseline="central">DevKit C v4</text>
+<rect x="700" y="300" width="90" height="120" fill="#ffffff" stroke="#222222" stroke-width="1.2"/>
+<text x="745.0" y="353.0" font-size="13" font-weight="bold" fill="#222222" text-anchor="middle" dominant-baseline="central">Barre de LED</text>
+<text x="745.0" y="369.0" font-size="11" fill="#555555" text-anchor="middle" dominant-baseline="central">GPIO 16 à 33</text>
+<rect x="330" y="580" width="130" height="44" fill="#ffffff" stroke="#222222" stroke-width="1.2"/>
+<text x="395.0" y="595.0" font-size="13" font-weight="bold" fill="#222222" text-anchor="middle" dominant-baseline="central">Relais 1</text>
+<text x="395.0" y="611.0" font-size="11" fill="#555555" text-anchor="middle" dominant-baseline="central">GPIO 26</text>
+<rect x="480" y="580" width="130" height="44" fill="#ffffff" stroke="#222222" stroke-width="1.2"/>
+<text x="545.0" y="595.0" font-size="13" font-weight="bold" fill="#222222" text-anchor="middle" dominant-baseline="central">Relais 2</text>
+<text x="545.0" y="611.0" font-size="11" fill="#555555" text-anchor="middle" dominant-baseline="central">GPIO 27</text>
+<rect x="680" y="580" width="110" height="44" fill="#ffffff" stroke="#222222" stroke-width="1.2"/>
+<text x="735.0" y="595.0" font-size="13" font-weight="bold" fill="#222222" text-anchor="middle" dominant-baseline="central">Bouton</text>
+<text x="735.0" y="611.0" font-size="11" fill="#555555" text-anchor="middle" dominant-baseline="central">GPIO 13</text>
+<polyline points="310,62 300,62" fill="none" stroke="#777777" stroke-width="1"/>
+<circle cx="310" cy="62" r="2.5" fill="#777777"/>
+<text x="20" y="50" font-size="13" font-weight="bold" fill="#222222" text-anchor="start">Lumière côté est</text>
+<text x="20" y="67" font-size="12" fill="#333333" text-anchor="start">Mesure l'éclairement à l'est.</text>
+<text x="20" y="84" font-size="12" fill="#333333" text-anchor="start">Envoie : une tension lue par l'ESP32.</text>
+<text x="20" y="101" font-size="12" fill="#333333" text-anchor="start">Sert uniquement au suiveur.</text>
+<polyline points="480,112 300,128" fill="none" stroke="#777777" stroke-width="1"/>
+<circle cx="480" cy="112" r="2.5" fill="#777777"/>
+<text x="20" y="124" font-size="13" font-weight="bold" fill="#222222" text-anchor="start">Orientation des panneaux</text>
+<text x="20" y="141" font-size="12" fill="#333333" text-anchor="start">Reçoit : un angle de −60° (est) à +60° (ouest).</text>
+<text x="20" y="158" font-size="12" fill="#333333" text-anchor="start">Tourne le parc vers le côté le plus éclairé ;</text>
+<text x="20" y="175" font-size="12" fill="#333333" text-anchor="start">0° en position de sécurité.</text>
+<polyline points="340,192 300,200" fill="none" stroke="#777777" stroke-width="1"/>
+<circle cx="340" cy="192" r="2.5" fill="#777777"/>
+<text x="20" y="198" font-size="13" font-weight="bold" fill="#222222" text-anchor="start">Ensoleillement du site</text>
+<text x="20" y="215" font-size="12" fill="#333333" text-anchor="start">Envoie : la lumière, convertie en irradiance</text>
+<text x="20" y="232" font-size="12" fill="#333333" text-anchor="start">(W/m², 1 500 au plus) dans les mesures du site.</text>
+<text x="20" y="249" font-size="12" fill="#333333" text-anchor="start">Les 20 panneaux simulés suivent cette valeur.</text>
+<polyline points="580,214 580,262 300,282" fill="none" stroke="#777777" stroke-width="1"/>
+<circle cx="580" cy="214" r="2.5" fill="#777777"/>
+<text x="20" y="278" font-size="13" font-weight="bold" fill="#222222" text-anchor="start">Production du site</text>
+<text x="20" y="295" font-size="12" fill="#333333" text-anchor="start">Envoie : une position, convertie en watts</text>
+<text x="20" y="312" font-size="12" fill="#333333" text-anchor="start">(0 à 4 000 W, puissance crête du site).</text>
+<text x="20" y="329" font-size="12" fill="#333333" text-anchor="start">C'est la production que l'ESP32 répartit.</text>
+<polyline points="500,385 300,385" fill="none" stroke="#777777" stroke-width="1"/>
+<circle cx="500" cy="385" r="2.5" fill="#777777"/>
+<text x="20" y="370" font-size="13" font-weight="bold" fill="#222222" text-anchor="start">Cerveau de l'objet</text>
+<text x="20" y="387" font-size="12" fill="#333333" text-anchor="start">Lit les capteurs et pilote les sorties chaque seconde.</text>
+<text x="20" y="404" font-size="12" fill="#333333" text-anchor="start">MQTT (TLS mutuel) : envoie mesures, état, statut ;</text>
+<text x="20" y="421" font-size="12" fill="#333333" text-anchor="start">reçoit la consigne et la commande d'orientation.</text>
+<text x="20" y="438" font-size="12" fill="#333333" text-anchor="start">HTTPS : enrôlement et contrôle du certificat.</text>
+<polyline points="330,602 300,560" fill="none" stroke="#777777" stroke-width="1"/>
+<circle cx="330" cy="602" r="2.5" fill="#777777"/>
+<text x="20" y="540" font-size="13" font-weight="bold" fill="#222222" text-anchor="start">Charge de la batterie</text>
+<text x="20" y="557" font-size="12" fill="#333333" text-anchor="start">Reçoit : marche / arrêt.</text>
+<text x="20" y="574" font-size="12" fill="#333333" text-anchor="start">Collé quand la batterie se charge.</text>
+<polyline points="545,624 545,650 300,650" fill="none" stroke="#777777" stroke-width="1"/>
+<circle cx="545" cy="624" r="2.5" fill="#777777"/>
+<text x="20" y="630" font-size="13" font-weight="bold" fill="#222222" text-anchor="start">Injection sur le réseau</text>
+<text x="20" y="647" font-size="12" fill="#333333" text-anchor="start">Reçoit : marche / arrêt.</text>
+<text x="20" y="664" font-size="12" fill="#333333" text-anchor="start">Collé quand l'objet injecte sur le réseau.</text>
+<polyline points="815,62 820,62" fill="none" stroke="#777777" stroke-width="1"/>
+<circle cx="815" cy="62" r="2.5" fill="#777777"/>
+<text x="830" y="50" font-size="13" font-weight="bold" fill="#222222" text-anchor="start">Lumière côté ouest</text>
+<text x="830" y="67" font-size="12" fill="#333333" text-anchor="start">Mesure l'éclairement à l'ouest.</text>
+<text x="830" y="84" font-size="12" fill="#333333" text-anchor="start">Comparée à l'est : le suiveur tourne d'1° par</text>
+<text x="830" y="101" font-size="12" fill="#333333" text-anchor="start">seconde vers le côté le plus éclairé.</text>
+<polyline points="790,182 820,182" fill="none" stroke="#777777" stroke-width="1"/>
+<circle cx="790" cy="182" r="2.5" fill="#777777"/>
+<text x="830" y="160" font-size="13" font-weight="bold" fill="#222222" text-anchor="start">Température</text>
+<text x="830" y="177" font-size="12" fill="#333333" text-anchor="start">Envoie : la température (°C)</text>
+<text x="830" y="194" font-size="12" fill="#333333" text-anchor="start">dans les mesures du site.</text>
+<polyline points="790,249 820,249" fill="none" stroke="#777777" stroke-width="1"/>
+<circle cx="790" cy="249" r="2.5" fill="#777777"/>
+<text x="830" y="238" font-size="13" font-weight="bold" fill="#222222" text-anchor="start">Résistance de rappel</text>
+<text x="830" y="255" font-size="12" fill="#333333" text-anchor="start">Composant passif, obligatoire pour</text>
+<text x="830" y="272" font-size="12" fill="#333333" text-anchor="start">que la sonde DS18B20 communique.</text>
+<polyline points="790,360 820,360" fill="none" stroke="#777777" stroke-width="1"/>
+<circle cx="790" cy="360" r="2.5" fill="#777777"/>
+<text x="830" y="340" font-size="13" font-weight="bold" fill="#222222" text-anchor="start">Niveau de batterie</text>
+<text x="830" y="357" font-size="12" fill="#333333" text-anchor="start">Reçoit : 10 sorties marche / arrêt.</text>
+<text x="830" y="374" font-size="12" fill="#333333" text-anchor="start">Une LED allumée par tranche de 10 %</text>
+<text x="830" y="391" font-size="12" fill="#333333" text-anchor="start">de la batterie simulée.</text>
+<polyline points="790,602 820,602" fill="none" stroke="#777777" stroke-width="1"/>
+<circle cx="790" cy="602" r="2.5" fill="#777777"/>
+<text x="830" y="580" font-size="13" font-weight="bold" fill="#222222" text-anchor="start">Panne simulée</text>
+<text x="830" y="597" font-size="12" fill="#333333" text-anchor="start">Envoie : un appui.</text>
+<text x="830" y="614" font-size="12" fill="#333333" text-anchor="start">Production divisée par 5 et</text>
+<text x="830" y="631" font-size="12" fill="#333333" text-anchor="start">simulatedFault à vrai ; un second</text>
+<text x="830" y="648" font-size="12" fill="#333333" text-anchor="start">appui rétablit la production.</text>
+</svg>

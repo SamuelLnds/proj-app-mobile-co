@@ -6,6 +6,10 @@ Fait dans ce dossier (issues #19, #20, #21) : montage, WiFi, heure NTP, MQTT TLS
 
 ## Montage et broches
 
+Disposition du montage dans Wokwi, avec le rôle de chaque composant :
+
+![Montage Wokwi de l'objet du site](../../docs/conception/montage-wokwi.svg)
+
 | Composant (Wokwi) | Broche du composant | Broche ESP32 | Rôle |
 |---|---|---|---|
 | Photorésistance (`wokwi-photoresistor-sensor`) | `AO` | GPIO 34 (ADC1) | Ensoleillement |
