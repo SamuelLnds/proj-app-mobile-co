@@ -22,6 +22,7 @@ import {
   type Enrollment,
   type EnrollmentPage,
   type EnrollmentsQuery,
+  type HealthResponse,
   type LoginRequest,
   type LoginResponse,
   type MeasurementQuery,
@@ -140,6 +141,11 @@ export class MockDataSource implements DataSource {
 
   onUnauthorized(): void {
     // Les jetons d'exemple n'expirent pas.
+  }
+
+  async getHealth(): Promise<HealthResponse> {
+    // Les données d'exemple n'ont pas de broker : il est toujours disponible.
+    return { status: "ok", database: "up", broker: "up" };
   }
 
   async login(body: LoginRequest): Promise<LoginResponse> {
