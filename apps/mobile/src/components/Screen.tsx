@@ -3,7 +3,9 @@ import { useState, type ReactNode } from "react";
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { useBrokerDown } from "../api";
 import { spacing, typography, useTheme } from "../theme";
+import { BrokerBanner } from "./BrokerBanner";
 
 type ScreenProps = {
   title: string;
@@ -48,6 +50,7 @@ export function Screen({
   const { colors } = useTheme();
   const client = useQueryClient();
   const [pulling, setPulling] = useState(false);
+  const brokerDown = useBrokerDown();
   const canRefresh = refreshable || !!onRefresh;
   const refresh = () => {
     if (!canRefresh) return;
@@ -71,7 +74,12 @@ export function Screen({
         </View>
         {headerRight}
       </View>
-      {headerBelow ? <View style={styles.below}>{headerBelow}</View> : null}
+      {brokerDown || headerBelow ? (
+        <View style={styles.below}>
+          {brokerDown ? <BrokerBanner /> : null}
+          {headerBelow}
+        </View>
+      ) : null}
       {scroll ? (
         <ScrollView
           testID="screen-scroll"

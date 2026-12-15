@@ -10,6 +10,7 @@ import {
   type Enrollment,
   type EnrollmentPage,
   type EnrollmentsQuery,
+  type HealthResponse,
   type LoginRequest,
   type LoginResponse,
   type MeasurementQuery,
@@ -109,6 +110,10 @@ export class ApiDataSource implements DataSource {
       throw new DataSourceError("INTERNAL_ERROR", "Réponse du serveur inattendue.");
     }
     return result.data;
+  }
+
+  getHealth(): Promise<HealthResponse> {
+    return this.request("GET", ROUTES.health);
   }
 
   login(body: LoginRequest): Promise<LoginResponse> {

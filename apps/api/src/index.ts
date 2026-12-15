@@ -180,7 +180,12 @@ const engine = createAlertEngine(
   },
 );
 alertEngine = engine;
-const devices = createDevicesService(createDevicesRepository(database), app.log, engine);
+const devices = createDevicesService(
+  createDevicesRepository(database),
+  app.log,
+  engine,
+  () => mqttClient?.isConnected() ?? false,
+);
 const measurements = createMeasurementsService(
   createMeasurementsRepository(database),
   app.log,

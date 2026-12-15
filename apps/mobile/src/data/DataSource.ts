@@ -10,6 +10,7 @@ import type {
   EnrollmentPage,
   EnrollmentsQuery,
   ErrorCode,
+  HealthResponse,
   LoginRequest,
   LoginResponse,
   MeasurementQuery,
@@ -44,6 +45,9 @@ export interface DataSource {
 
   /** Fonction appelée quand la source refuse le jeton (session expirée). */
   onUnauthorized(listener: (() => void) | null): void;
+
+  /** `GET /v1/health` : état de la base et du broker MQTT de l'API (#145). */
+  getHealth(): Promise<HealthResponse>;
 
   /** `POST /v1/auth/login` */
   login(body: LoginRequest): Promise<LoginResponse>;

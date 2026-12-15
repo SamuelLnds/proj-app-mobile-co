@@ -218,7 +218,7 @@ apps/api/src/
 │   ├── panels/
 │   ├── history/              # Courbes agrégées des sites et des panneaux (routes .../measurements)
 │   ├── measurements/         # Enregistrement des mesures reçues (sans route)
-│   ├── devices/              # Statut des objets : service.ts, repository.ts, status.ts (diagramme 5.2 de 02-uml.md, sans route)
+│   ├── devices/              # Statut des objets : service.ts, repository.ts, status.ts (diagramme 5.2 de 02-uml.md, sans route) ; le silence n'est évalué que broker connecté (#145)
 │   ├── setpoints/
 │   ├── tracker/              # Commandes d'orientation (bonus #59) : routes.ts, service.ts, repository.ts, states.ts (dernier état du suiveur, en mémoire)
 │   ├── alerts/               # engine.ts (règles de la section 6 de 02-uml.md, ouverture et résolution des alertes), routes.ts, service.ts, repository.ts
@@ -269,10 +269,10 @@ apps/mobile/
 │   └── devices.tsx               # Objets : demandes d'enrôlement, certificats, révocation (exploitant)
 ├── src/
 │   ├── data/                     # DataSource : sources mock (données d'exemple) et api, choisies par EXPO_PUBLIC_DATA_SOURCE ; api/event-stream.ts (client SSE minimal sur XMLHttpRequest, #60)
-│   ├── api/                      # Hooks TanStack Query, qui appellent la source de données active ; connectivity.ts (réseau), app-focus.ts (premier plan, #111), last-sync.ts (ancienneté des données), read-alerts.ts (alertes lues), live.ts (flux d'événements : relecture ciblée, interrogation espacée, reconnexion, #60)
+│   ├── api/                      # Hooks TanStack Query, qui appellent la source de données active ; connectivity.ts (réseau), broker-status.ts (état du broker par `GET /v1/health`, #145), app-focus.ts (premier plan, #111), last-sync.ts (ancienneté des données), read-alerts.ts (alertes lues), live.ts (flux d'événements : relecture ciblée, interrogation espacée, reconnexion, #60)
 │   ├── auth/                     # Contexte d'authentification, stockage du jeton
 │   ├── storage/                  # Base SQLite locale `solar.db` : database.ts (ouverture et tables), responses.ts (dernières réponses de l'API), read-alerts.ts (alertes lues)
-│   ├── components/               # Composants réutilisables ; Park3D.tsx (vue 3D : chargement à la demande, repli, résumé accessible) et Park3DScene.tsx (scène three.js), #58 ; TrackerCard.tsx (orientation des panneaux sur l'écran Pilotage, #59)
+│   ├── components/               # Composants réutilisables ; Park3D.tsx (vue 3D : chargement à la demande, repli, résumé accessible) et Park3DScene.tsx (scène three.js), #58 ; TrackerCard.tsx (orientation des panneaux sur l'écran Pilotage, #59) ; BrokerBanner.tsx (bandeau « Broker MQTT indisponible », affiché par le gabarit `Screen`, #145)
 │   ├── theme/                    # Couleurs, typographie, espacements (étape 3)
 │   ├── notifications/            # push.ts (autorisation et jeton Expo), local.ts (chargement du module, canal Android, gestionnaire qui ne montre rien au premier plan, cible d'un appui), NotificationEffects.tsx (appui sur une notification), alert-banner.ts et AlertBanner.tsx (bandeau d'alerte app ouverte, #108)
 │   └── utils/                    # dont park-layout.ts (positions des panneaux en mètres pour la vue 3D, #58)
@@ -578,7 +578,7 @@ Après une modification de l'ACL des objets ou de la liste de révocation, le br
 
 | Méthode | Route | Rôle requis | Corps ou paramètres | Réponse |
 |---|---|---|---|---|
-| GET | `/v1/health` | aucun | | 200 `{ status, database, broker }` |
+| GET | `/v1/health` | aucun | | 200 `{ status, database, broker }` ; `broker` vaut `down` tant que le client MQTT de l'API est déconnecté (l'app s'en sert pour son bandeau, #145) |
 | POST | `/v1/auth/login` | aucun | `{ email, password }` | 200 `{ token, expiresAt, user }` |
 | GET | `/v1/auth/me` | viewer | | 200 `User` |
 | POST | `/v1/push-tokens` | viewer | `{ token, platform }` | 204 |

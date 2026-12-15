@@ -373,6 +373,8 @@ sequenceDiagram
 
 Si le Last Will n'arrive pas (cas d'une connexion qui reste ouverte sans trafic), le **planificateur** passe l'objet en `offline` lorsqu'aucun message n'a été reçu depuis **60 s**.
 
+**Broker en panne ≠ objet hors ligne** ([#145](04-besoins-fonctionnels.md)) : quand le client MQTT de l'API est déconnecté du broker, l'API ne reçoit plus rien, quel que soit l'état de l'objet. Le silence ne prouve alors rien : tant que le client est déconnecté, le planificateur ne passe aucun objet en `offline` et n'ouvre aucune alerte. À la reconnexion, le délai de 60 s repart de zéro (les objets republient, et l'API relit les messages retained) : aucun objet n'est déclaré hors ligne avant 60 s de silence **depuis le retour du broker**. L'API signale l'état du broker par `GET /v1/health` (`broker`), et l'app affiche un bandeau « Broker MQTT indisponible » (état des objets inconnu), distinct du bandeau « Hors ligne » du téléphone.
+
 ### 4.5 Ouverture d'une alerte et notification (UC10)
 
 ```mermaid
@@ -642,11 +644,11 @@ stateDiagram-v2
   [*] --> unknown
   unknown --> online : premier message reçu
   unknown --> offline : Last Will retained relu au démarrage de l'API
-  online --> offline : Last Will reçu ou silence de 60 s
+  online --> offline : Last Will reçu ou silence de 60 s (broker connecté depuis au moins 60 s)
   offline --> online : statut online ou message reçu
 ```
 
-Le Last Will est publié par le broker : il change le statut mais pas `devices.last_seen_at`, qui ne retient que les messages de l'objet lui-même.
+Le Last Will est publié par le broker : il change le statut mais pas `devices.last_seen_at`, qui ne retient que les messages de l'objet lui-même. Le silence de 60 s n'est évalué que lorsque le client MQTT de l'API est connecté, et seulement 60 s après chaque (re)connexion : un broker en panne ne fait jamais passer un objet `offline` ([#145](04-besoins-fonctionnels.md)).
 
 ### 5.3 Alerte (`alert_status`)
 
@@ -688,7 +690,7 @@ stateDiagram-v2
 | `battery_full` | Niveau ≥ 95 % | Niveau ≤ 90 % | `info` | Site | « Batterie pleine sur {site} : la charge est suspendue » |
 | `setpoint_rejected` | Consigne passée en `rejected` | Nouvelle consigne envoyée sur le site | `warning` | Site | « Consigne refusée sur {site} : {raison} » |
 | `setpoint_no_response` | Consigne passée en `no_response` | Réponse reçue ou nouvelle consigne | `critical` | Site | « L'objet du site {site} ne répond pas à la consigne » |
-| `device_offline` | Objet passé en `offline` | Objet de nouveau `online` | `critical` | Site | « L'objet du site {site} est hors ligne » |
+| `device_offline` | Objet passé en `offline` (Last Will, ou silence de 60 s **broker connecté**) | Objet de nouveau `online` | `critical` | Site | « L'objet du site {site} est hors ligne » |
 
 **Calculs :**
 

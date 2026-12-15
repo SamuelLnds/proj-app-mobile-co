@@ -124,6 +124,14 @@ Dans l'onglet « Actives », une alerte non lue ([D034](../journal/decisions/D03
 
 Une alerte de panneau a, sous son texte, un contrôle **« Voir le panneau »** (icône `CaretRight`, couleur `primary`, hauteur d'au moins 48 px) ; une alerte du site n'a pas de navigation. Le bouton secondaire **« Tout marquer comme lu »** est à droite du titre de l'écran tant qu'il existe des alertes non lues.
 
+### Bandeau « Broker MQTT indisponible » ([#145](04-besoins-fonctionnels.md))
+
+Quand `GET /v1/health` renvoie `broker: down`, un bandeau `warning` (icône `Warning`, fond `status-warning-soft`, bordure `status-warning`, texte `ink`) s'affiche sous le titre de chaque écran : **« Broker MQTT indisponible »**, puis « Données en pause : l'état des objets est inconnu. »
+
+- **Distinct du bandeau « Hors ligne »** (`nodata`, icône `WifiSlash`), qui concerne le réseau du téléphone : les deux ne s'affichent jamais ensemble. Téléphone hors ligne, seul le bandeau réseau s'affiche, la santé du serveur étant alors inconnaissable.
+- **Accessibilité** : l'état est porté par l'icône et le texte, jamais par la couleur seule ; le bandeau est annoncé au lecteur d'écran (`accessibilityRole="alert"`, `accessibilityLiveRegion="polite"`, comme les autres bandeaux).
+- **Jetons seulement**, en clair comme en sombre. Pas de maquette sur le canevas : le bandeau réutilise le composant `Banner`.
+
 ### Bandeau d'alerte (app ouverte)
 
 Quand une nouvelle alerte s'ouvre alors que l'app est au premier plan, aucune notification système n'est affichée ([D033](../journal/decisions/D033-regles-envoi-notifications-alerte.md)) : un bandeau la remplace ([#108](04-besoins-fonctionnels.md)).

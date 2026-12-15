@@ -190,6 +190,7 @@ M2 (données) et M8 (interface) avancent en parallèle après le socle ; M3 et M
 | #140 | Mobile : l'ouverture de la vue 3D fait planter l'app | Bonus | mobile |
 | #141 | Design : logo et icône de l'app | Livraison | design, mobile |
 | #143 | Firmware : le contrôle du certificat ne bloque plus l'objet | M9 | firmware, docs |
+| #145 | Robustesse : distinguer broker en panne et objet hors ligne | Livraison | api, mobile |
 
 ---
 
@@ -1345,6 +1346,27 @@ Ce contrôle n'est pas une barrière de sécurité : à la révocation, l'API re
 - [ ] Vérification dans Wokwi : mesures publiées toutes les 5 s simulées environ, sans trou d'une minute, et capture réseau sans poignée de main HTTPS toutes les 30 s.
 
 **Dépend de :** — · **Références :** [#83](#83--firmware--enrôlement-et-connexion-par-certificat), [D027](../journal/decisions/D027-certificat-objet-et-enrolement.md), [D035](../journal/decisions/D035-signature-des-certificats-par-l-api.md), [UML, section 4.7](02-uml.md)
+### #145 · Robustesse : distinguer broker en panne et objet hors ligne
+
+**Labels :** `bug`, `area:api`, `area:mobile`, `priority:core`
+
+**Contexte :** la grille d'évaluation cite comme erreur à éviter de confondre un broker en panne et un objet hors ligne. C'est ce que fait le projet : si Mosquitto tombe, l'API ne reçoit plus rien et, au bout de `DEVICE_SILENCE_TIMEOUT_S` (60 s), le planificateur (`checkSilence`) passe l'objet `offline`, ouvre une alerte `device_offline` critique et envoie des notifications push. C'est faux : on ne sait pas si l'objet est hors ligne. L'API connaît pourtant l'état de son client MQTT (`broker` de `GET /v1/health`), mais ne l'utilise pas ; l'app, elle, n'affiche que la connectivité réseau du téléphone (bandeau « Hors ligne », #37) et rien sur le broker.
+
+**À faire :**
+- API : tant que le client MQTT de l'API est déconnecté, `checkSilence` ne passe aucun objet hors ligne et n'ouvre aucune alerte. À la reconnexion, le délai de silence repart de zéro : aucun objet n'est déclaré hors ligne avant `DEVICE_SILENCE_TIMEOUT_S` après le retour du broker, ce qui laisse aux objets le temps de republier et évite une salve d'alertes `device_offline`. Le Last Will (publié par le broker lui-même) reste traité normalement.
+- App : requête `GET /v1/health` (TanStack Query, `src/api/`), rafraîchie périodiquement au premier plan seulement (#111) ; un bandeau « Broker MQTT indisponible » (texte et icône, annoncé au lecteur d'écran, jetons du thème) s'affiche en haut de chaque écran quand `broker` vaut `down`. Il est distinct du bandeau « Hors ligne » (#37) et masqué quand le téléphone est hors ligne : seul le bandeau réseau s'affiche alors.
+- Vérifier que l'app n'a pas sa propre logique de fraîcheur qui contredise l'API : l'état de l'objet affiché vient uniquement de `deviceStatus`.
+- Mettre à jour la conception : règles d'alerte et diagramme d'états de l'objet (`02-uml.md`), cartographie (`03-cartographie-technique.md`), charte (`05-charte-graphique.md`).
+
+**Critères d'acceptation :**
+- [x] Client MQTT déconnecté : `checkSilence` ne passe aucun objet hors ligne et n'ouvre aucune alerte, même après plus de 60 s de silence (test).
+- [x] Client reconnecté : pas d'alerte immédiate ; le délai de 60 s s'applique de nouveau à partir de la reconnexion (test).
+- [x] Le bandeau s'affiche quand `/v1/health` renvoie `broker: down`, pas quand il renvoie `up`, ni quand le téléphone est hors ligne (tests).
+- [x] Le bandeau n'utilise que des jetons de thème (clair et sombre), porte une icône et un texte, et est annoncé au lecteur d'écran.
+- [x] La requête de santé utilise `refetchInterval`, donc elle est suspendue en arrière-plan par le `focusManager` (mécanisme de #111, déjà couvert par `app-focus.test.tsx`).
+- [x] Le diagramme d'états de l'objet, les règles d'alerte, la cartographie et la charte sont à jour.
+
+**Dépend de :** — · **Références :** [UML, séquence 4.4 et diagramme 5.2](02-uml.md), [Cartographie, sections 5 et 8](03-cartographie-technique.md), [#37](#37--mobile--affichage-sans-réseau), [#111](#111--mobile--suspendre-les-rafraîchissements-en-arrière-plan)
 
 ## 11. Ajouts suite au changement de broker
 
