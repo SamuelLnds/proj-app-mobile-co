@@ -34,7 +34,7 @@ import type { EnrollmentService } from "./modules/enrollment/service";
 import type { SitesService } from "./modules/sites/service";
 
 export interface ServerDependencies {
-  config: Pick<Config, "LOG_LEVEL" | "NODE_ENV">;
+  config: Pick<Config, "LOG_LEVEL" | "NODE_ENV"> & Partial<Pick<Config, "TRUST_PROXY">>;
   /** Renvoie true si la base répond. */
   checkDatabase: () => Promise<boolean>;
   /** Renvoie true si le client MQTT est connecté ; absent tant que le client n'existe pas. */
@@ -74,6 +74,9 @@ export function buildServer({
   events,
 }: ServerDependencies) {
   const app = Fastify({
+    // Derrière Caddy, sans cela toutes les requêtes viendraient de l'adresse du proxy et
+    // partageraient la même limite de débit.
+    trustProxy: config.TRUST_PROXY ?? false,
     logger: {
       level: config.LOG_LEVEL,
       // Logs lisibles en développement seulement ; JSON ailleurs.

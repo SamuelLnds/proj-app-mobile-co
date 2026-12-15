@@ -8,6 +8,10 @@ const ConfigSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
+  // Vrai derrière un proxy de confiance (Caddy sur le VPS, D028) : l'adresse du client, utilisée
+  // par la limitation de débit, est lue dans X-Forwarded-For. Faux par défaut : cet en-tête,
+  // falsifiable, est alors ignoré. Seules « true » et « 1 » valent vrai (une chaîne vide, faux).
+  TRUST_PROXY: z.preprocess((value) => value === "true" || value === "1", z.boolean()),
   DATABASE_URL: z.string().min(1),
   JWT_SECRET: z.string().min(32, "doit contenir au moins 32 caractères"),
   MQTT_URL: z.string().min(1),
