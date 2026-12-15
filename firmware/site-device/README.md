@@ -6,9 +6,9 @@ Fait dans ce dossier (issues #19, #20, #21) : montage, WiFi, heure NTP, MQTT TLS
 
 ## Montage et broches
 
-Disposition du montage dans Wokwi, avec le rôle de chaque composant :
+Disposition du montage dans Wokwi, avec le rôle de chaque composant (cliquer sur l'image pour l'ouvrir en grand) :
 
-![Montage Wokwi de l'objet du site](../../docs/conception/montage-wokwi.svg)
+[![Montage Wokwi de l'objet du site](../../docs/conception/montage-wokwi.png)](../../docs/conception/montage-wokwi.png)
 
 | Composant (Wokwi) | Broche du composant | Broche ESP32 | Rôle |
 |---|---|---|---|
