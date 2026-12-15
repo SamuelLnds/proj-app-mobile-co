@@ -29,6 +29,7 @@ export const lightColors = {
   mapField: "#d3ddd6",
   mapPath: "#cbd5cf",
   scrim: "rgba(19, 32, 42, 0.55)",
+  transparent: "transparent",
 };
 
 export type ColorTokens = typeof lightColors;
@@ -61,6 +62,7 @@ export const darkColors: ColorTokens = {
   mapField: "#1c2e29",
   mapPath: "#26383a",
   scrim: "rgba(0, 0, 0, 0.6)",
+  transparent: "transparent",
 };
 
 /** Noms des fichiers de police chargés au démarrage (voir src/theme/fonts.ts). */

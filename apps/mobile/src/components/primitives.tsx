@@ -191,7 +191,11 @@ export function Segmented<T extends string>({
     >
       {options.map((option, index) => {
         const selected = option.value === value;
-        const bg = selected ? (disabled ? colors.disabledFill : colors.primary) : "transparent";
+        const bg = selected
+          ? disabled
+            ? colors.disabledFill
+            : colors.primary
+          : colors.transparent;
         const fg = selected && !disabled ? colors.onPrimary : colors.ink;
         return (
           <Pressable
