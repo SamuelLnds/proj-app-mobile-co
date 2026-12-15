@@ -68,7 +68,7 @@ flowchart LR
 | **Développement** | Base et broker Mosquitto dans Docker Compose sur le poste du développeur, API lancée sur le poste avec `tsx` (`pnpm dev`) ; notifications push via le service Expo et Firebase (aucun service local) ; le simulateur peut jouer l'objet du site ([D024](../journal/decisions/D024-objet-simule-et-connexion-wokwi.md)) ; app dans un *development build* sur téléphone ; objet dans Wokwi (navigateur ou extension VS Code) | Travail quotidien |
 | **Démonstration** | Base et broker dans Docker Compose, API sous systemd, sur un **VPS** derrière Caddy (HTTPS) ; notifications par le service Expo ; ESP32 de Wokwi connecté directement au broker du VPS ; APK installé sur le téléphone de test ([D028](../journal/decisions/D028-hebergement-vps.md)) | Soutenance |
 
-L'hébergement final est un VPS ([D028](../journal/decisions/D028-hebergement-vps.md)) : seuls les ports 443 (API) et 8883 (MQTT en TLS mutuel) sont ouverts sur Internet. Le broker est **auto-hébergé** ([D023](../journal/decisions/D023-broker-mosquitto-auto-heberge.md)). Wokwi gratuit ne joignant que des services sur Internet, l'ESP32 simulé passe par un tunnel TCP vers le port 8883, ou par la passerelle privée de Wokwi (payante) en secours ; une fois le VPS en place, l'ESP32 joint directement son broker et le tunnel n'est plus utile ; cette connexion n'est nécessaire qu'à partir du travail sur le firmware ([D024](../journal/decisions/D024-objet-simule-et-connexion-wokwi.md)).
+L'hébergement final est un VPS ([D028](../journal/decisions/D028-hebergement-vps.md)) : seuls les ports 443 (API) et 8081 (MQTT en TLS mutuel, publié sur 8081 car le réseau de l'hébergeur filtre 8883) sont ouverts sur Internet, avec SSH par clé. Le broker est **auto-hébergé** ([D023](../journal/decisions/D023-broker-mosquitto-auto-heberge.md)). Wokwi gratuit ne joignant que des services sur Internet, l'ESP32 simulé passe par un tunnel TCP vers le port 8883, ou par la passerelle privée de Wokwi (payante) en secours ; une fois le VPS en place, l'ESP32 joint directement son broker et le tunnel n'est plus utile ; cette connexion n'est nécessaire qu'à partir du travail sur le firmware ([D024](../journal/decisions/D024-objet-simule-et-connexion-wokwi.md)).
 
 ## 3. Organisation du dépôt
 
@@ -749,7 +749,6 @@ Les versions sont fixées à l'installation et tenues à jour par Dependabot : a
 
 | Sujet | Options | À trancher |
 |---|---|---|
-| Port 8883 du VPS ([D028](../journal/decisions/D028-hebergement-vps.md)) | Le réseau de l'hébergeur bloque les connexions entrantes sur 8883 : demander l'ouverture, ou garder le tunnel bore pour l'ESP32 | Avant la démonstration (#54) |
 | Connexion de l'ESP32 de Wokwi au broker | Tunnel TCP gratuit (bore ou équivalent) ; passerelle privée Wokwi (payante) ; vrai ESP32 | Avant le travail sur le firmware (issue #65) |
 | Polices, icônes, couleurs | Red Hat, Phosphor, palette accessible | Étape 3 (maquettage) |
 | Bibliothèque de test de bout en bout mobile | Maestro, ou rien dans le socle | Étape 5 |

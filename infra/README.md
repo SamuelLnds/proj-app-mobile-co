@@ -69,14 +69,14 @@ Hébergement de démonstration ([D028](../docs/journal/decisions/D028-hebergemen
 
 1. **SSH** : clé uniquement, dans `/etc/ssh/sshd_config.d/10-solar-hardening.conf` (`PasswordAuthentication no`, `KbdInteractiveAuthentication no`, `PermitRootLogin prohibit-password`, `MaxAuthTries 3`), puis `sshd -t && systemctl reload ssh`. Tester une nouvelle connexion par clé avant de fermer la session ouverte.
 2. **Paquets** : Docker et le greffon compose (dépôt officiel Docker), `unattended-upgrades` (mises à jour de sécurité automatiques), Node.js 22 (dépôt NodeSource) puis `corepack enable`, `git`, `build-essential`, Caddy (dépôt officiel Caddy).
-3. **Pare-feu** : table nftables `inet solar_filter` (`/etc/nftables.d/solar-filter.nft`), entrée refusée sauf 22, 443 et 8883, chargée au démarrage par un service `solar-firewall`. Appliquer avec un retour arrière programmé (`sleep 120; nft delete table inet solar_filter` en arrière-plan), vérifier une nouvelle connexion SSH, puis annuler le retour arrière. **Docker publie ses ports hors de cette table** : ne jamais publier 1883, 3000 ou 5432 ailleurs que sur 127.0.0.1.
+3. **Pare-feu** : table nftables `inet solar_filter` (`/etc/nftables.d/solar-filter.nft`), entrée refusée sauf 22, 443 et 8081 (broker TLS, voir plus bas), chargée au démarrage par un service `solar-firewall`. Appliquer avec un retour arrière programmé (`sleep 120; nft delete table inet solar_filter` en arrière-plan), vérifier une nouvelle connexion SSH, puis annuler le retour arrière. **Docker publie ses ports hors de cette table** : ne jamais publier 1883, 3000 ou 5432 ailleurs que sur 127.0.0.1.
 4. **Compte et dépôt** : `useradd --system --create-home --shell /usr/sbin/nologin solar`, `usermod -aG docker solar`, dépôt cloné par `solar` dans `/opt/solar`, puis `pnpm install --frozen-lockfile --filter api... --filter simulator...`.
 
 ### Déploiement
 
 Toutes les commandes en `root` dans `/opt/solar`, celles du dépôt exécutées par le compte `solar` (`runuser -u solar -- …`).
 
-1. **Secrets**, générés sur place et jamais affichés (`openssl rand`, fichiers en `0600` appartenant à `solar`) : `infra/.env` (mots de passe de la base et des clients MQTT, `MQTT_TLS_HOSTS=localhost,<domaine>`), `apps/api/.env` (`NODE_ENV=production`, `TRUST_PROXY=true`, `DATABASE_URL` vers `127.0.0.1:5432`, `JWT_SECRET`, mot de passe MQTT de `api`, mots de passe du seed) et `tools/simulator/.env` (mot de passe MQTT de `simulator`).
+1. **Secrets**, générés sur place et jamais affichés (`openssl rand`, fichiers en `0600` appartenant à `solar`) : `infra/.env` (mots de passe de la base et des clients MQTT, `MQTT_TLS_HOSTS=localhost,<domaine>`, `MQTTS_PORT=8081`), `apps/api/.env` (`NODE_ENV=production`, `TRUST_PROXY=true`, `DATABASE_URL` vers `127.0.0.1:5432`, `JWT_SECRET`, mot de passe MQTT de `api`, mots de passe du seed) et `tools/simulator/.env` (mot de passe MQTT de `simulator`).
 2. **Broker** : `node infra/mosquitto/setup.mjs`, puis `chown -R solar:solar infra/mosquitto`.
 3. **Base et broker** : dans `infra/`, `docker compose -f docker-compose.yml -f docker-compose.vps.yml up -d`.
 4. **Migrations et seed** : dans `apps/api/`, `node_modules/.bin/tsx --env-file=.env src/db/migrate.ts`, puis `src/db/seed.ts`.
@@ -88,4 +88,4 @@ Mise à jour : `runuser -u solar -- git pull`, `pnpm install --frozen-lockfile -
 
 Les mots de passe des comptes de démonstration sont dans `apps/api/.env` du serveur, lisible seulement par `root` et `solar`. Pour les lire, se connecter au serveur soi-même.
 
-**Port 8883 bloqué par l'hébergeur** : au 15 décembre, les connexions entrantes sur 8883 n'atteignent pas le serveur (aucun paquet capturé) alors que 22 et 443 passent. Le blocage est sur le réseau de l'hébergeur, pas dans le pare-feu du VPS. Tant qu'il n'est pas levé, l'ESP32 de Wokwi joint le broker par un tunnel bore.
+**Broker TLS sur 8081** : le réseau de l'hébergeur ne laisse entrer que certains ports (relevé du 15 décembre, de 1 à 10000 : 20, 21, 53, 81, 110, 143, 443, 465, 587, 993, 995, 5804, 8080 et 8081) ; 8883 n'en fait pas partie. Sur le VPS, le broker est donc publié sur 8081 (`MQTTS_PORT=8081`, l'écoute TLS mutuel du conteneur reste 8883) et l'ESP32 s'y connecte directement : `pnpm firmware:secrets --host <domaine> --port 8081`.
