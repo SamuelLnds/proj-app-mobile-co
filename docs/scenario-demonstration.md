@@ -12,7 +12,7 @@ Le scénario suppose la pile hébergée sur le VPS (#54) et l'APK installé sur 
 | Objet | ESP32 lancé dans Wokwi, enrôlé, certificat valable pendant l'oral (durée « 24 h » ou « 1 semaine » à l'acceptation) | Écran **Objets** : « Certificat actif » ; Supervision : objet « En ligne » |
 | Simulateur des panneaux | En route, `FAULTY_PANELS=P07` (une alerte de production basse pendant la démo), `SIMULATE_DEVICE=false` (l'objet est l'ESP32) | Écran **Carte** : 20 panneaux, P07 en alerte |
 | Téléphone | APK installé, connecté en **exploitant**, notifications autorisées, son activé | Écran Supervision à jour (ancienneté de quelques secondes) |
-| Wokwi | Curseur de la photorésistance d'ensoleillement haut (soleil), potentiomètre (pertes) à 0 %, photorésistances du suiveur réglées (est plus éclairé que l'ouest) | Moniteur série : `Mesure : {…}` toutes les 5 s |
+| Wokwi | Ensoleillement à **50 000 lux** et potentiomètre (pertes) à **14 %**, photorésistances du suiveur réglées (est plus éclairé que l'ouest). C'est le réglage de départ du projet une fois la PR #157 (#156) fusionnée ; avant, le fixer à la main dans le diagramme. Le potentiomètre représente des pertes de 0 à 80 %, pas la production ([D041](journal/decisions/D041-production-par-ensoleillement.md)) | Moniteur série : `Mesure : {…}` toutes les 5 s |
 | Partage d'écran | Téléphone (recopie d'écran) et Wokwi côte à côte | |
 | Plan de secours | APK de démonstration (source `mock`) installé sur un second téléphone ou prêt à l'être | § 5 |
 
@@ -26,9 +26,24 @@ Remettre l'objet dans un état connu juste avant : consigne **automatique** depu
 | 2 | L'afficher | App, écran **Supervision** | Production, ensoleillement, température, jauge de batterie et répartition batterie / réseau suivent Wokwi en quelques secondes (flux d'événements, bonus #60) ; courbe de production lisible au toucher |
 | 3 | Communication descendante : consigne appliquée | Écran **Pilotage** : mode manuel, 70 % vers la batterie, « Appliquer », confirmer | Dans Wokwi : relais de charge fermé, barre de LED qui monte. Dans l'app : « En attente », puis « Consigne appliquée » avec 70 % vers la batterie. Historique des consignes avec l'auteur |
 | 4 | Communication bidirectionnelle : consigne refusée | Laisser la batterie monter jusqu'à 95 % (temps accéléré), ou envoyer la consigne une fois la batterie pleine | L'objet refuse la charge : état « Refusée : batterie pleine », toute la production part vers le réseau, relais de charge ouvert. Le refus vient de l'objet, pas de l'app |
-| 5 | Alerter au seuil | Montrer l'écran **Alertes**, puis couper l'objet (arrêter la simulation Wokwi) | Alerte « Batterie pleine » et production basse de P07. Objet coupé : statut « Hors ligne » après le Last Will, alerte critique et **notification push** sur le téléphone (app en arrière-plan) |
+| 5 | Alerter au seuil | Montrer l'écran **Alertes**, puis couper l'objet (arrêter la simulation Wokwi : voir « geste objet coupé » plus bas) | Alerte « Batterie pleine » et production basse de P07. Objet coupé : statut « Hors ligne » après le Last Will, alerte critique et **notification push** sur le téléphone (app en arrière-plan) |
 | 6 | Synchroniser vers un back-end | Relancer Wokwi ; écran **Supervision**, période « 24 h » ; écran **Pilotage**, historique | Les mesures et les consignes sont enregistrées dans la base (TimescaleDB) : courbes sur la période, historique paginé. Mode avion : l'app affiche les dernières données avec leur ancienneté et désactive le pilotage |
 | 7 | Démo live (bonus) | Écran **Carte** : vue « 3D » (#58) ; écran **Pilotage** : « Position de sécurité » (#59) | Parc en 3D coloré par statut. La position de sécurité met le servomoteur à 90° dans Wokwi (panneaux à plat) ; l'app annonce « Position de sécurité confirmée par l'objet », et la vue 3D montre les panneaux à plat |
+
+### Deux pannes à ne pas confondre
+
+Ces deux gestes montrent que le projet distingue un **objet coupé** d'un **broker coupé** (#145).
+
+| | Geste « objet coupé » | Geste « broker coupé » |
+|---|---|---|
+| Action | Arrêter la simulation Wokwi (bouton stop) | Sur le VPS, arrêter le conteneur `mqtt` (`docker compose stop mqtt` depuis `infra/`, en SSH) |
+| Détection | Le broker publie le Last Will `offline` retenu, l'API passe l'objet `offline` en quelques secondes (sans attendre les 60 s) | Le client MQTT de l'API est déconnecté : `GET /v1/health` renvoie `"broker": "down"` ; le silence ne prouve rien, la détection de silence est suspendue |
+| Dans l'app | Statut « Hors ligne », pilotage désactivé, alerte critique « Objet hors ligne » et notification push | Bandeau « Broker MQTT indisponible » en haut de chaque écran (au plus 5 s après la panne) ; **aucune** alerte « objet hors ligne », aucune notification |
+| Reprise | Relancer Wokwi : le statut `online` remplace le Last Will, l'alerte se ferme | `docker compose start mqtt` : le bandeau disparaît, `broker: up` ; le délai de 60 s repart de zéro, l'objet reste en ligne s'il republie |
+
+**Preuves à capturer** (à produire pendant la répétition, aucune n'existe encore pour #145 en conditions réelles) :
+- Objet coupé : capture de l'écran **Supervision** (« Hors ligne »), de l'alerte et de la notification ; délai entre l'arrêt de Wokwi et le statut (mesure de référence du 15 décembre : 3,9 s et 2,2 s, [dossier technique](dossier-technique.md)) ; extrait du journal de l'API (`journalctl -u solar-api`).
+- Broker coupé : capture du bandeau ; réponse de `curl https://<domaine>/v1/health` avant, pendant (`broker: down`) et après l'arrêt ; capture de l'écran **Alertes** sans alerte `device_offline` ; délai d'apparition et de disparition du bandeau ; extrait du journal de l'API.
 
 Gestes facultatifs, selon le temps et les questions :
 
@@ -45,7 +60,9 @@ Gestes facultatifs, selon le temps et les questions :
 ## 4. Points de vigilance
 
 - Wokwi simule l'ESP32 plus lentement que le temps réel, et encore plus lentement si son panneau est caché : garder l'onglet Wokwi visible.
-- Le tunnel `bore` gratuit peut couper ; il est relancé automatiquement par la boucle du [README](../README.md) (inutile une fois le broker sur le VPS).
+- Le tunnel `bore` gratuit ne sert qu'à la démonstration sur le PC (§ 6) ; sur le VPS, Wokwi joint directement le broker (8081) et l'API en HTTPS.
+- La poignée de main TLS de l'ESP32 émulé est lente (34 s à plus de 60 s mesurées le 15 décembre, [D039](journal/decisions/D039-controle-du-certificat-sur-evenement.md), [D040](journal/decisions/D040-connexion-https-conservee-et-certificat-rsa.md)) : lancer Wokwi et accepter l'enrôlement bien avant l'oral, ne pas le redémarrer en direct.
+- Après l'arrêt du conteneur `mqtt`, ne pas redémarrer Wokwi : l'objet se reconnecte tout seul au retour du broker.
 - Une consigne ne part que si l'objet est en ligne (sinon `409`, bouton désactivé) : vérifier le statut avant l'étape 3.
 - Le certificat de l'objet expire : l'accepter pour une durée qui couvre l'oral.
 
@@ -64,8 +81,19 @@ Même déroulé, avec la pile sur le PC (§ 2 du [README](../README.md)) : `pnpm
 
 ## 7. Répétition
 
-| Date | Conditions | Résultat | Corrections |
-|---|---|---|---|
-| À compléter | Réseau de la salle, VPS, téléphone de test | | |
+À compléter lors de la répétition en conditions réelles (critère de #56) : un tableau par session, une ligne par incident.
 
-La répétition en conditions réelles (critère de #56) se fait une fois le VPS (#54) et l'APK (#53) livrés.
+| Date | Durée | Conditions (réseau, VPS, téléphone) | Incidents | Correctifs |
+|---|---|---|---|---|
+| À compléter | À compléter | Réseau de la salle, VPS, téléphone de test | | |
+
+| Geste | Réussi du premier coup (oui / non) | Incident | Correctif |
+|---|---|---|---|
+| 1 à 2 : lire et afficher | | | |
+| 3 : consigne appliquée | | | |
+| 4 : consigne refusée | | | |
+| 5 : objet coupé (Last Will, push) | | | |
+| 5 bis : broker coupé (bandeau, `broker: down`) | | | |
+| 6 : synchronisation, mode avion | | | |
+| 7 : bonus (3D, position de sécurité) | | | |
+| Plans de secours testés (§ 5) | | | |
