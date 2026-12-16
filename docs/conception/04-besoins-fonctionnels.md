@@ -1410,7 +1410,7 @@ java.lang.IllegalStateException: Didn't find a correct constructor for class ht1
 - Mettre à jour la cartographie (dépendances, configuration) et le suivi de [D013](../journal/decisions/D013-vue-3d-bonus.md).
 
 **Critères d'acceptation :**
-- [ ] La classe en cause est identifiée (pile désobfusquée) et la cause est écrite dans le suivi de D013.
+- [x] La classe en cause est identifiée (pile désobfusquée) et la cause est écrite dans le suivi de D013.
 - [ ] Sur le téléphone, la vue 3D s'ouvre avec les 20 panneaux, sans plantage, et l'appui sur un panneau ouvre son détail.
 - [ ] `adb logcat -b crash` ne montre plus d'erreur pour `fr.solar.mobile` après ouverture de la vue 3D.
 

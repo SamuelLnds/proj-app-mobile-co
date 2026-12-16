@@ -13,6 +13,18 @@ const googleServicesFile =
   process.env.GOOGLE_SERVICES_JSON ??
   (existsSync("./google-services.json") ? "./google-services.json" : undefined);
 
+// Règles R8 propres à la vue 3D (#148). `SimpleViewManagerWrapper` (expo-modules-core) instancie la
+// vue d'un module Expo par réflexion, avec le constructeur (Context, AppContext). La règle de
+// conservation d'expo-modules-core ne couvre que les classes dérivées d'`ExpoView` ; la `GLView`
+// d'expo-gl dérive de `TextureView`, donc R8 supprimait son constructeur (jamais appelé
+// directement) et l'app plantait au montage de la vue. On ne conserve que ce constructeur, sans
+// désactiver la minification ni protéger tout le paquet `expo.modules.gl`.
+export const glViewProguardRules = [
+  "-keepclassmembers class expo.modules.gl.GLView {",
+  "    public <init>(android.content.Context, expo.modules.kotlin.AppContext);",
+  "}",
+].join("\n");
+
 const config: ExpoConfig = {
   name: "Solar",
   // Organisation Expo qui porte le projet EAS (membres, identifiants, variables).
@@ -48,6 +60,7 @@ const config: ExpoConfig = {
     "expo-secure-store",
     "expo-notifications",
     "expo-sqlite",
+    ["expo-build-properties", { android: { extraProguardRules: glViewProguardRules } }],
     [
       "expo-camera",
       {

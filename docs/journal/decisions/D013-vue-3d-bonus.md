@@ -46,6 +46,12 @@ L'option la plus cohérente avec la stack (React) et la plus liée aux données.
 - Cause : dans l'APK de production, l'ouverture de la vue 3D levait `TypeError: undefined is not a function`. `@react-three/fiber/native` (version CommonJS) fait `require('three')`, que Metro résout vers `three/build/three.cjs`. Depuis la version 0.187, ce fichier est une passerelle obsolète dont la première instruction est `process.emitWarning`, absente de React Native (présente sous Node, d'où des tests verts). Une erreur levée à l'initialisation d'un module étant fatale en production, le `SceneBoundary` ne pouvait pas l'intercepter.
 - Correction : `apps/mobile/metro.config.js` (configuration Expo par défaut) résout l'import `three` vers `three/build/three.module.js`, sans polyfill global ni changement des conditions de résolution des autres paquets. Un test Jest vérifie cette résolution et la délégation des autres modules.
 
+## Suivi (#148, 2026-12-16)
+
+- Cause : la vue 3D plantait encore dans l'APK de production, cette fois côté natif : `IllegalStateException: Didn't find a correct constructor for class ht1` dans `SimpleViewManagerWrapper.createViewInstance`. `expo-gl` 58.0.4 déclare `class GLView(context: Context, appContext: AppContext) : TextureView(context)` ; `SimpleViewManagerWrapper` retrouve ce constructeur par réflexion. La règle de conservation d'`expo-modules-core` (`android/proguard-rules.pro`) ne protège que les constructeurs des classes dérivées d'`ExpoView`, ce qui n'est pas le cas de `GLView`. R8, actif en production, renomme la classe (`ht1`) et supprime son constructeur, jamais appelé directement.
+- Correction : plugin `expo-build-properties` (version du SDK 58) dans `apps/mobile/app.config.ts`, option `android.extraProguardRules` avec `-keepclassmembers class expo.modules.gl.GLView { public <init>(android.content.Context, expo.modules.kotlin.AppContext); }`. Règle minimale choisie plutôt que `-keep class expo.modules.gl.** { *; }` : seul ce constructeur est lu par réflexion, la classe peut rester renommée (le wrapper la reçoit en objet `Class`), et le reste du paquet reste minifié. La minification et les autres options du build ne changent pas.
+- Vérification : un test Jest contrôle la présence du plugin et de la règle ; `expo prebuild` écrit bien la règle dans `android/app/proguard-rules.pro`. L'ouverture de la vue 3D sur le téléphone, avec une nouvelle APK, reste à vérifier.
+
 ## Sources
 
 - <https://r3f.docs.pmnd.rs>
