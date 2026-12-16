@@ -37,7 +37,8 @@ const config: ExpoConfig = {
     package: "fr.solar.mobile",
     ...(googleServicesFile ? { googleServicesFile } : {}),
     adaptiveIcon: {
-      backgroundColor: "#E6F4FE",
+      // Fond `surface` du thème sombre (charte, section « Logo »).
+      backgroundColor: "#0e161b",
       foregroundImage: "./assets/images/android-icon-foreground.png",
       backgroundImage: "./assets/images/android-icon-background.png",
       monochromeImage: "./assets/images/android-icon-monochrome.png",
@@ -76,9 +77,11 @@ const config: ExpoConfig = {
     [
       "expo-splash-screen",
       {
-        backgroundColor: "#208AEF",
+        // Même écran de démarrage en thème clair et sombre : logo sombre sur `surface` sombre
+        // (charte, section « Logo »).
+        backgroundColor: "#0e161b",
         image: "./assets/images/splash-icon.png",
-        imageWidth: 76,
+        imageWidth: 200,
       },
     ],
   ],

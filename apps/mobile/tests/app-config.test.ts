@@ -1,3 +1,6 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+
 import config from "../app.config";
 
 type PluginEntry = string | [string, Record<string, unknown>];
@@ -23,5 +26,27 @@ describe("app.config.ts", () => {
     ];
 
     expect(Object.keys(entry[1].android)).toEqual(["extraProguardRules"]);
+  });
+
+  it("référence des images de logo qui existent dans le dépôt (#141)", () => {
+    const root = join(__dirname, "..");
+    const plugins = (config.plugins ?? []) as PluginEntry[];
+    const splash = plugins.find((p) => Array.isArray(p) && p[0] === "expo-splash-screen") as [
+      string,
+      { image: string },
+    ];
+    const adaptive = config.android?.adaptiveIcon;
+    const paths = [
+      config.icon,
+      splash[1].image,
+      adaptive?.foregroundImage,
+      adaptive?.backgroundImage,
+      adaptive?.monochromeImage,
+    ];
+
+    for (const path of paths) {
+      expect(path).toBeDefined();
+      expect(existsSync(join(root, path as string))).toBe(true);
+    }
   });
 });
