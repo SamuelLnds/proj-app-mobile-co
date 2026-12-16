@@ -1,10 +1,16 @@
 # Dossier sécurité
 
-Revue de sécurité de la chaîne objet → broker → API → app ([#51](conception/04-besoins-fonctionnels.md)). Pour chaque mesure : ce qui est en place, et la preuve (test, vérification sur le système réel, configuration). Puis, pour chaque thème du chapitre 6 du module (« Sécuriser la chaîne »), ce qui est fait et pourquoi ce choix. Le cœur du travail est la sécurité de l'objet ([D027](journal/decisions/D027-certificat-objet-et-enrolement.md), [D035](journal/decisions/D035-signature-des-certificats-par-l-api.md)) ; le projet ne va pas jusqu'à une démarche d'audit complète.
+Revue de sécurité de la chaîne objet → broker → API → app. Pour chaque mesure : ce qui est en place et sa preuve (test automatisé, essai sur le système réel, configuration). Puis, pour chaque thème du chapitre 6 du module (« Sécuriser la chaîne »), ce qui est fait et pourquoi. Le cœur du travail est la sécurité de l'objet ([D027](journal/decisions/D027-certificat-objet-et-enrolement.md), [D035](journal/decisions/D035-signature-des-certificats-par-l-api.md)).
 
-Vérifications du 27 novembre 2026, sur le poste de développement (Docker Desktop, Mosquitto 2.1.4), sauf mention contraire. Mise à jour du 16 décembre 2026 pour la production : le VPS (#54) est en service, l'API est servie en HTTPS par Caddy (certificat RSA 2048, [D040](journal/decisions/D040-connexion-https-conservee-et-certificat-rsa.md)), l'enrôlement y passe aussi en HTTPS et le broker est exposé en TLS mutuel sur 8081 (8883 dans le conteneur). Le tunnel `bore`, en HTTP, ne sert plus qu'au développement local. Les lignes dont la preuve date du 27 novembre ou reste à refaire sont signalées comme telles.
+**L'essentiel, couche par couche :**
 
-Le tableau de la section 2.2 compare le laboratoire (poste de développement) et la production (VPS).
+- **Objet** : aucun mot de passe. Il génère sa clé en mémoire au démarrage et obtient un certificat par enrôlement, que l'exploitant valide en comparant l'empreinte de la clé.
+- **Broker** : exposé uniquement en TLS mutuel. Il exige un certificat signé par l'autorité du projet, non expiré et non révoqué, et limite chaque objet à ses propres topics.
+- **API** : servie en HTTPS. JWT de 8 h, mots de passe en argon2id, 5 tentatives de connexion par minute, rôle vérifié sur chaque route, toute entrée validée par les schémas partagés.
+- **App** : jeton dans le stockage chiffré du téléphone, aucune donnée personnelle dans les notifications, aucune logique de sécurité côté client.
+- **Serveur** : pare-feu qui n'ouvre que trois ports, aucun secret dans le dépôt.
+
+Les preuves viennent du poste de développement (le « laboratoire ») et du VPS de production ; la section 2.2 les compare.
 
 ## 1. Actifs et menaces
 
@@ -23,17 +29,17 @@ Menaces (STRIDE, simple) sur chaque maillon :
 | Objet → broker (8883 ; sur le VPS, publié sur 8081, Internet) | Faux objet : **refusé**, certificat signé par l'autorité des objets exigé | Messages modifiés : **TLS** | | Écoute : **TLS** | Inondation : droits limités par l'ACL ; pas de limite de débit sur le broker (limite) | Objet qui publie hors de ses topics : **ACL** |
 | Enrôlement (objet → API) | Tiers qui demande un certificat au nom de l'objet : **empreinte comparée par l'exploitant** | Réponse modifiée : l'objet vérifie nom et clé du certificat reçu | Décision horodatée, auteur enregistré | Données publiques seulement (CSR, certificat) | Demandes en masse : **limite de débit**, expiration à 30 min, une seule demande en attente par objet | Nom commun **imposé par le serveur** |
 | API ↔ broker (1883, local) | Écoute locale seulement, identifiant et mot de passe | | | | | Comptes limités par l'ACL |
-| App → API (REST) | Vol de mot de passe : argon2id, **limite de 5 tentatives par minute** ; vol de jeton : JWT de 8 h dans le stockage chiffré | Entrées invalides : **validation Zod** | Consignes avec leur auteur | HTTPS sur le VPS (#54, certificat Let's Encrypt RSA 2048 servi par Caddy, [D040](journal/decisions/D040-connexion-https-conservee-et-certificat-rsa.md)) ; HTTP en développement local | Limite de débit sur la connexion et l'enrôlement | Rôle **vérifié par l'API**, pas seulement masqué dans l'app |
+| App → API (REST) | Vol de mot de passe : argon2id, **limite de 5 tentatives par minute** ; vol de jeton : JWT de 8 h dans le stockage chiffré | Entrées invalides : **validation Zod** | Consignes avec leur auteur | HTTPS sur le VPS (certificat Let's Encrypt RSA 2048 servi par Caddy, [D040](journal/decisions/D040-connexion-https-conservee-et-certificat-rsa.md)) ; HTTP en développement local | Limite de débit sur la connexion et l'enrôlement | Rôle **vérifié par l'API**, pas seulement masqué dans l'app |
 | Base | Pas exposée hors de la machine (port de développement seulement) | Requêtes paramétrées (Drizzle) | | Mots de passe hachés, aucun secret en base | Rétention de 30 jours des mesures | |
 
 ## 2. Mesures en place et preuves
 
 | Mesure | Preuve |
 |---|---|
-| Broker sans accès anonyme, un compte et des droits par client sur l'écoute locale 1883 | `infra/mosquitto/config/mosquitto.conf` (`listener_allow_anonymous false`) et `acl` ; publication anonyme sur 1883 refusée (vérifiée sur le broker) ; le compte `simulator` n'a aucun droit sur les topics de l'objet (#84) |
+| Broker sans accès anonyme, un compte et des droits par client sur l'écoute locale 1883 | `infra/mosquitto/config/mosquitto.conf` (`listener_allow_anonymous false`) et `acl` ; publication anonyme sur 1883 refusée (vérifiée sur le broker) ; le compte `simulator` n'a aucun droit sur les topics de l'objet |
 | **TLS mutuel sur l'écoute exposée 8883** (publiée sur 8081 sur le VPS) : refus sans certificat, avec un certificat expiré, d'une autre autorité ou révoqué ; droits limités par l'ACL, même sur une connexion ouverte | `pnpm mqtt:check-devices` : 7 vérifications sur 7 passent (sortie reproduite en section 2.1) |
-| **Enrôlement** : aucun certificat avant l'acceptation, nom commun imposé, aucune clé privée échangée, lecteur refusé (403), demande expirée à 30 min, une seule demande en attente | `apps/api/src/modules/enrollment/enrollment.test.ts` (17 tests, dont « aucune requête ni réponse ne contient de clé privée ») ; vérification de bout en bout avec le simulateur et la base réelle (#84) : demande, acceptation, connexion, révocation, refus |
-| Clé de l'objet générée sur l'objet, jamais transmise ; certificat reçu vérifié par l'objet | Firmware `src/device_identity.cpp` (mbedTLS) : essai sur le poste, CSR du firmware accepté par l'API avec la même empreinte, certificat à un autre nom refusé (#83) ; simulateur : `tests/enrollment.test.ts` |
+| **Enrôlement** : aucun certificat avant l'acceptation, nom commun imposé, aucune clé privée échangée, lecteur refusé (403), demande expirée à 30 min, une seule demande en attente | `apps/api/src/modules/enrollment/enrollment.test.ts` (17 tests, dont « aucune requête ni réponse ne contient de clé privée ») ; vérification de bout en bout avec le simulateur et la base réelle : demande, acceptation, connexion, révocation, refus |
+| Clé de l'objet générée sur l'objet, jamais transmise ; certificat reçu vérifié par l'objet | Firmware `src/device_identity.cpp` (mbedTLS) : essai sur le poste, CSR du firmware accepté par l'API avec la même empreinte, certificat à un autre nom refusé ; simulateur : `tests/enrollment.test.ts` |
 | Clé de l'autorité des objets hors du broker et hors du dépôt | `infra/mosquitto/device-ca/` ignoré par Git, jamais monté dans le conteneur du broker (`docker-compose.yml`) ; lue par l'API au moment de signer, jamais journalisée (test « ni les logs la clé de l'autorité ») |
 | Connexion à l'app par JWT de 8 h, refus d'un jeton absent, invalide, expiré ou d'un compte supprimé | `apps/api/src/modules/auth/auth.test.ts` |
 | Mots de passe hachés en **argon2id**, même erreur pour un e-mail inconnu et un mauvais mot de passe | `apps/api/src/db/seed.ts`, `modules/auth/service.ts` ; tests du service d'authentification |
@@ -43,7 +49,7 @@ Menaces (STRIDE, simple) sur chaque maillon :
 | Historique des consignes avec leur auteur | `GET /v1/sites/{id}/setpoints` renvoie `author` ; test de l'historique |
 | Validation de toute entrée : requêtes par les schémas Zod, message MQTT invalide ignoré et journalisé | Les 63 schémas ont un exemple accepté et un refusé (`packages/contracts/tests/all-schemas.test.ts`) ; `apps/api/src/mqtt/mqtt.test.ts` |
 | **Aucun secret dans le dépôt ni dans l'historique** | `gitleaks` 8.30.1 sur tout l'historique Git (`gitleaks git . --log-opts="--all"`, 111 commits, toutes les branches, 16 décembre) : « no leaks found » (première analyse : 8.28, 66 commits, 27 novembre) ; fichiers `.env`, `secrets.h`, `device-ca/`, `generated/` ignorés par Git |
-| Aucun secret dans le firmware ni dans le projet Wokwi | `secrets.h` ne contient plus ni mot de passe ni clé privée : hôte, port, adresse de l'API et certificat public (#80, #83) |
+| Aucun secret dans le firmware ni dans le projet Wokwi | `secrets.h` ne contient plus ni mot de passe ni clé privée : hôte, port, adresse de l'API et certificat public |
 | Aucune donnée personnelle dans les notifications ni dans les journaux | Tests « le message ne contient aucune donnée personnelle » et « le journal ne contient aucune donnée personnelle » (`notifications/push.test.ts`) |
 | JWT dans le stockage chiffré du téléphone, jamais dans SQLite | `apps/mobile/src/auth/session.ts` (`expo-secure-store`) ; test « n'écrit jamais le jeton dans SQLite, seulement dans expo-secure-store » (`apps/mobile/tests/api-source.test.tsx`) |
 
@@ -59,13 +65,13 @@ OK     Connexion déjà ouverte : publication acceptée avant le retrait de l'AC
 OK     Certificat révoqué : reconnexion refusée
 ```
 
-**Demande d'enrôlement non acceptée** : tant que l'exploitant n'a pas accepté, l'API ne renvoie aucun certificat (test « renvoie l'état sans certificat tant que la demande n'est pas acceptée ») et l'objet, sans certificat, est refusé par le broker (première ligne ci-dessus). Vérifié aussi de bout en bout avec le simulateur (#84) : demande en attente, objet hors ligne et sans mesure jusqu'à l'acceptation.
+**Demande d'enrôlement non acceptée** : tant que l'exploitant n'a pas accepté, l'API ne renvoie aucun certificat (test « renvoie l'état sans certificat tant que la demande n'est pas acceptée ») et l'objet, sans certificat, est refusé par le broker (première ligne ci-dessus). Vérifié aussi de bout en bout avec le simulateur : demande en attente, objet hors ligne et sans mesure jusqu'à l'acceptation.
 
 ### 2.2 Laboratoire et production
 
 | Sujet | Laboratoire (poste de développement) | Production (VPS) |
 |---|---|---|
-| Ports | 1883 (API et simulateur, machine locale, compte et ACL), 8883 (TLS mutuel), 3000 (API), 5432 (base, développement) | Entrée ouverte par le pare-feu nftables : **22** (SSH par clé), **443** (API derrière Caddy), **8081** (broker en TLS mutuel, 8883 dans le conteneur : le réseau de l'hébergeur filtre 8883). 1883, 3000 et 5432 ne répondent pas de l'extérieur (vérifié, #54) |
+| Ports | 1883 (API et simulateur, machine locale, compte et ACL), 8883 (TLS mutuel), 3000 (API), 5432 (base, développement) | Entrée ouverte par le pare-feu nftables : **22** (SSH par clé), **443** (API derrière Caddy), **8081** (broker en TLS mutuel, 8883 dans le conteneur : le réseau de l'hébergeur filtre 8883). 1883, 3000 et 5432 ne répondent pas de l'extérieur (vérifié, section 5.2) |
 | Chiffrement | MQTT en TLS (8883) ; API en HTTP simple ; tunnel `bore` en HTTP pour Wokwi | MQTT en TLS mutuel (8081) ; API et enrôlement en **HTTPS** (Caddy, certificat Let's Encrypt RSA 2048, D040) ; plus de tunnel pour la démonstration |
 | Authentification des objets | Certificat par objet, signé par l'autorité des objets, ACL, révocation par liste (D027, D035) | Identique ; l'objet n'a pas de mot de passe |
 | Authentification des utilisateurs | JWT de 8 h, mots de passe argon2id, 5 tentatives par minute | Identique ; comptes de démonstration créés avec des mots de passe choisis au déploiement |
@@ -73,7 +79,7 @@ OK     Certificat révoqué : reconnexion refusée
 | Exposition réseau | Docker Desktop, ports ouverts sur la machine du développeur | Un seul service par port exposé ; service systemd `solar-api`, Docker Compose (`db`, `mqtt`) liés à 127.0.0.1 sauf le broker ; pare-feu qui refuse tout le reste |
 | Journalisation | Sortie console de l'API (lisible), sans donnée personnelle | Journal JSON de Fastify dans journald (`journalctl -u solar-api`), sans donnée personnelle ; les requêtes de robots y apparaissent en 404 |
 
-Ce que le laboratoire ne prouve pas : la tenue du pare-feu hors du VPS, le renouvellement du certificat Caddy et l'exposition à Internet (relevé de ports ouverts le 15 décembre, [infra/README.md](../infra/README.md)).
+Ce que le laboratoire ne prouve pas, la production le montre : la tenue du pare-feu et l'exposition réelle à Internet sont vérifiées par les essais de la section 5.2, et le chiffrement du port exposé par la capture de la section 5.3.
 
 ## 3. Au repos
 
@@ -82,7 +88,7 @@ Ce que le laboratoire ne prouve pas : la tenue du pare-feu hors du VPS, le renou
 | JWT et profil de l'utilisateur | Téléphone, `expo-secure-store` | Chiffrés par le Keystore Android | Le jeton donne accès à l'API pendant 8 h |
 | Copie locale des réponses de l'API, alertes lues | Téléphone, SQLite (`solar.db`) | **Non chiffrée** ; effacée à la déconnexion ; **exclue des sauvegardes Android** (`allowBackup: false`) | Elle ne contient que des mesures, des alertes et des panneaux du parc, sans donnée personnelle : chiffrer coûterait une dépendance native pour un gain faible |
 | Clé privée de l'objet | ESP32, mémoire vive | Jamais écrite en flash ; nouvelle clé à chaque démarrage | Wokwi est public ; pas d'élément sécurisé (limite assumée par D027) |
-| Clé de l'autorité des objets | Serveur, `infra/mosquitto/device-ca/` | Hors du dépôt, jamais monté dans le broker ; sur le VPS (#54), lisible par l'API seule | Secret le plus sensible du projet |
+| Clé de l'autorité des objets | Serveur, `infra/mosquitto/device-ca/` | Hors du dépôt, jamais monté dans le broker ; sur le VPS, lisible par l'API seule | Secret le plus sensible du projet |
 | Mots de passe | Base, `users.password_hash` | argon2id | |
 | Secrets du serveur (base, JWT, broker, Expo) | Variables d'environnement (`.env`, ignorés par Git) | Jamais versionnés (gitleaks) ; secrets EAS pour Firebase | |
 
@@ -98,23 +104,32 @@ Ce que le laboratoire ne prouve pas : la tenue du pare-feu hors du VPS, le renou
 
 ### 5.1 Analyse statique de l'APK (MobSF)
 
-MobSF (image Docker `opensecurity/mobile-security-framework-mobsf`, lancée sur le poste, l'APK n'a été envoyé à aucun service extérieur), APK `preview` du 27 novembre 2026 (EAS, commit `d9f5bb9`, `fr.solar.mobile`, `minSdk` 24, `targetSdk` 36). Score : **46/100**, 2 points élevés, 16 avertissements, aucun traqueur.
+MobSF (image Docker `opensecurity/mobile-security-framework-mobsf`, lancée sur le poste et liée à `127.0.0.1` : l'APK n'a été envoyée à aucun service extérieur). Deux analyses :
+
+| | 27 novembre 2026 | 16 décembre 2026 |
+|---|---|---|
+| APK | `preview` compilée par EAS (commit `d9f5bb9`) | Compilée en local (commit `b5607d2` de la branche du logo, fusionnée dans `develop`), celle de la démonstration |
+| Score | 46/100 | 42/100 |
+| Points élevés | 2 | 4, dont 2 liés à la signature de débogage |
+| Avertissements | 16 | 15 |
+| Traqueurs | 0 | 0 |
+
+La baisse du score vient uniquement de la signature : l'APK du 16 décembre, compilée en local, est signée avec la clé de débogage d'Android, alors qu'EAS signe avec une clé propre au projet. Les points de fond sont les mêmes, et les deux corrections annoncées après la première analyse sont confirmées.
 
 | Point | Gravité | Analyse | Suite donnée |
 |---|---|---|---|
-| Installable sur Android 7.0 (`minSdk` 24), version sans correctifs | Élevée | Valeur par défaut d'Expo SDK 58. L'APK est distribué en interne au seul téléphone de test, récent | **Accepté** pour la démonstration. Pour une diffusion réelle : relever `minSdk` (plugin `expo-build-properties`) |
-| Chiffrement AES en mode CBC avec bourrage PKCS7 (oracle de bourrage) | Élevée | Code de `androidx.biometric`, tiré par `expo-secure-store` : il crée une clé de test pour savoir si la biométrie est disponible, sans rien chiffrer ni déchiffrer de données reçues. Aucun oracle n'est exposé. `expo-secure-store` chiffre le jeton en AES-GCM | **Faux positif dans une bibliothèque**, aucune correction dans le projet |
-| Données de l'app sauvegardées (`allowBackup=true`) | Avertissement | La copie SQLite des mesures partirait dans la sauvegarde Google | **Corrigé** : `android.allowBackup: false` dans `app.config.ts` |
-| Permissions `SYSTEM_ALERT_WINDOW`, `READ/WRITE_EXTERNAL_STORAGE` | Avertissement | Ajoutées par des dépendances, inutiles à l'app | **Corrigé** : `android.blockedPermissions` (le manifeste généré les retire, vérifié par `expo config --type introspect`) ; à confirmer par une nouvelle analyse au prochain build |
-| « Secrets codés en dur » (1 179 occurrences) | Avertissement | Noms de symboles natifs de React Native et Reanimated pris pour des clés ; la configuration Firebase (`google-services.json`) est publique par nature et restreinte à l'app | **Faux positifs**, aucun secret du projet |
-| URL HTTP en clair dans le JavaScript | Avertissement | Adresse par défaut de l'API en développement (`http://localhost:3000/v1`) | Sur le VPS, `EXPO_PUBLIC_API_URL` en HTTPS (#54, D040) ; à confirmer par une nouvelle analyse |
+| APK signée avec un certificat de débogage, algorithme SHA-1 | Élevée (deux points) | Nouveau le 16 décembre : effet de la compilation locale, choisie pour éviter la file d'attente d'EAS. La clé de débogage est publique : n'importe qui pourrait signer une fausse mise à jour de l'app | **Accepté** pour la démonstration (installation manuelle sur le téléphone de test). Pour une diffusion : compiler la version finale avec EAS ou une clé de publication du projet |
+| Installable sur Android 7.0 (`minSdk` 24), version sans correctifs | Élevée | Valeur par défaut d'Expo SDK 58 ; l'app ne sert qu'au téléphone de test, récent | **Accepté**. Pour une diffusion réelle : relever `minSdk` (plugin `expo-build-properties`) |
+| Chiffrement AES en mode CBC avec bourrage PKCS7 (oracle de bourrage) | Élevée | Code de `androidx.biometric`, tiré par `expo-secure-store` : il crée une clé de test pour savoir si la biométrie est disponible, sans chiffrer de données reçues. `expo-secure-store` chiffre le jeton en AES-GCM | **Faux positif dans une bibliothèque** |
+| Données de l'app sauvegardées (`allowBackup=true`) | Avertissement le 27 novembre | La copie SQLite des mesures partait dans la sauvegarde Google | **Corrigé et confirmé** : `android.allowBackup: false` dans `app.config.ts`, le point n'apparaît plus |
+| Permissions `SYSTEM_ALERT_WINDOW`, `READ/WRITE_EXTERNAL_STORAGE` | Avertissement le 27 novembre | Ajoutées par des dépendances, inutiles à l'app | **Corrigé et confirmé** : `android.blockedPermissions`, absentes du manifeste analysé le 16 décembre |
+| URL HTTP en clair dans le JavaScript | Avertissement | Le 27 novembre : l'adresse de l'API en développement (`http://localhost:3000/v1`). Le 16 décembre : seulement `http://localhost:8081/`, l'adresse du serveur de développement de React Native, jamais appelée dans l'APK ; l'API y est en `https://` | **Corrigé et confirmé** pour l'API |
+| « Secrets codés en dur » (plus de 1 300 occurrences) | Avertissement | Noms de symboles natifs de React Native, Reanimated et Three.js pris pour des clés ; la configuration Firebase (`google-services.json`) est publique par nature et restreinte à l'app | **Faux positifs**, aucun secret du projet |
 | Requêtes SQL brutes (SQLite) | Avertissement | Requêtes paramétrées de `src/storage/` ; aucune entrée de l'utilisateur concaténée | Aucune |
-| WebView, `eval`, générateur aléatoire faible, MD5 et SHA-1, fichiers temporaires | Avertissement | Code des bibliothèques (moteur JavaScript, Expo) ; l'app n'utilise ni WebView ni ces fonctions pour la sécurité | Aucune |
+| WebView, `eval`, générateur aléatoire faible, MD5 et SHA-1, fichiers temporaires, stockage externe, adresse IP | Avertissement | Code des bibliothèques (moteur JavaScript, Expo, Firebase) ; l'app n'utilise ni WebView ni ces fonctions pour la sécurité | Aucune |
 | Récepteurs exportés (Firebase, profileinstaller) | Avertissement | Protégés par des permissions système | Aucune |
 
-Permissions sensibles restantes, toutes utilisées : localisation (placer un panneau, demandée à l'usage) et notifications.
-
-**À refaire sur l'APK actuelle** : aucune nouvelle analyse n'existe depuis celle du 27 novembre, alors que l'app a changé (vue 3D, flux d'événements, bandeau « broker en panne »). Les corrections annoncées (permissions retirées, `allowBackup`) sont à confirmer par cette analyse.
+Permissions sensibles, toutes utilisées et demandées à l'usage : localisation (placer un panneau), caméra (scanner le QR code d'un panneau, ajoutée depuis la première analyse) et notifications.
 
 ### 5.2 Essais actifs contre le VPS (16 décembre 2026)
 
@@ -182,7 +197,7 @@ Frida sert à l'analyse **dynamique** : contourner l'épinglage de certificat, o
 | 5.6 Réduire la surface d'attaque | Une seule écoute MQTT exposée (8883 en développement, 8081 sur le VPS, certificat exigé) ; pare-feu nftables (22, 443, 8081) ; 1883 et la base sur la machine seulement ; ACL qui refuse tout par défaut ; permissions Android inutiles retirées |
 | 5.7 Garantir l'intégrité du logiciel | Démarrage sécurisé non disponible dans Wokwi ; prévu pour un ESP32 réel (section 4) |
 | 5.8 Protéger les données personnelles | Section 6 ; aucune donnée personnelle sur l'objet |
-| 5.9 Résister aux pannes | Reconnexions automatiques (WiFi, MQTT), consigne retained réappliquée, broker en panne signalé sans fausse alerte « objet hors ligne » (#145), app utilisable hors ligne avec la copie locale, batterie protégée par l'objet même sans réseau |
+| 5.9 Résister aux pannes | Reconnexions automatiques (WiFi, MQTT), consigne retained réappliquée, broker en panne signalé sans fausse alerte « objet hors ligne », app utilisable hors ligne avec la copie locale, batterie protégée par l'objet même sans réseau |
 | 5.10 Examiner la télémétrie | Alertes (objet hors ligne, consigne sans réponse, production basse) ; indicateurs de performance (`pnpm perf:report`) |
 | 5.11 Faciliter la suppression des données | Déconnexion de l'app : copie locale et jeton push effacés ; compte anonymisé (section 6) ; objet révoqué depuis l'app |
 | 5.12 Faciliter l'installation et la maintenance | Enrôlement guidé : empreinte sur le moniteur série, comparaison et acceptation dans l'app, révocation en un geste |
@@ -192,7 +207,7 @@ Frida sert à l'analyse **dynamique** : contourner l'épinglage de certificat, o
 
 - Pas de limite de débit sur le broker : un objet accepté peut publier vite sur ses propres topics.
 - Enrôlement en HTTP pendant le développement local (tunnel bore) : un intermédiaire peut bloquer l'enrôlement, pas obtenir un certificat utilisable. En production, il passe en HTTPS.
-- Contrôle du certificat de l'objet sur événement ([D039](journal/decisions/D039-controle-du-certificat-sur-evenement.md)) : un objet révoqué encore connecté peut mettre jusqu'à 1 h (contrôle de secours) à s'en apercevoir ; il n'a déjà plus aucun droit (ACL) et toute reconnexion est refusée (liste de révocation). Cause : la poignée de main TLS de l'ESP32 émulé dure de 34 s à plus de 60 s avec la chaîne ECDSA P-384, d'où aussi le certificat RSA 2048 sur Caddy et la connexion HTTPS conservée pendant l'enrôlement ([D040](journal/decisions/D040-connexion-https-conservee-et-certificat-rsa.md)). Le renouvellement du certificat RSA suit une procédure manuelle (`infra/README.md`), soumise aux quotas de Let's Encrypt.
+- Contrôle du certificat de l'objet sur événement ([D039](journal/decisions/D039-controle-du-certificat-sur-evenement.md)) : un objet révoqué encore connecté peut mettre jusqu'à 1 h (contrôle de secours) à s'en apercevoir ; il n'a déjà plus aucun droit (ACL) et toute reconnexion est refusée (liste de révocation). Cause : la poignée de main TLS de l'ESP32 émulé dure de 34 s à plus de 60 s avec la chaîne ECDSA P-384, d'où aussi le certificat RSA 2048 sur Caddy et la connexion HTTPS conservée pendant l'enrôlement ([D040](journal/decisions/D040-connexion-https-conservee-et-certificat-rsa.md)).
 - Clé de l'objet en mémoire vive, sans élément sécurisé : un firmware modifié pourrait la divulguer.
 - Un jeton d'accès reste valable jusqu'à son expiration (8 h) après un changement de rôle ou une anonymisation : pas de liste de révocation des JWT.
 - La copie locale SQLite n'est pas chiffrée (choix expliqué en section 3).

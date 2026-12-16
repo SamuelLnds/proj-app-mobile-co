@@ -184,7 +184,7 @@ De l'objet à l'app, chaque choix majeur est relié à un résultat mesuré. Les
 **Reste à faire** :
 
 1. la répétition complète de la démonstration ;
-2. la latence d'une consigne jusqu'à l'ESP32 et une nouvelle analyse MobSF de l'APK actuelle ;
+2. la latence d'une consigne jusqu'à l'ESP32 ;
 3. le point final du journal.
 
 Le détail de chaque besoin est dans [les besoins fonctionnels](conception/04-besoins-fonctionnels.md), et les notions du module utilisées par le projet, avec leurs sources, dans [notions et sources](notions-et-sources.md).
