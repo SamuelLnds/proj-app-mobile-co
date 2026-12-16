@@ -1475,6 +1475,31 @@ Environ une minute s'écoule entre l'acceptation par l'exploitant et la mise en 
 
 **Dépend de :** — · **Références :** [D041](../journal/decisions/D041-production-par-ensoleillement.md), [UML, section 7](02-uml.md), [D038](../journal/decisions/D038-rotation-des-panneaux.md)
 
+### #154 · Bonus : vue 3D immersive (navigation, soleil, flux d'énergie)
+
+**Labels :** `type:feature`, `area:mobile`, `priority:bonus`
+
+**Contexte :** la vue 3D livrée par #58 fonctionne sur le téléphone depuis #148, mais elle n'apporte rien de plus que le plan : sol uni, pavés verts, caméra fixe. Elle doit montrer ce que le plan ne montre pas : l'orientation des panneaux face au soleil et la répartition de la production entre batterie et réseau.
+
+**À faire :**
+- **Navigation :** un doigt fait tourner la caméra autour du parc, deux doigts zooment, un double appui revient à la vue de départ ; angle vertical et distance bornés. Gestes par `PanResponder` de React Native, sans nouvelle dépendance. Arrivée animée de la caméra à l'ouverture.
+- **Panneaux et soleil :** modules détaillés (cadre, cellules, poteau, support) ; les suiveurs pivotent avec l'angle reçu du site (déjà transmis). Un soleil placé selon l'heure locale (arc simplifié du lever au coucher, de nuit sous l'horizon) éclaire la scène, avec une intensité qui suit l'ensoleillement mesuré. Ombres portées si `expo-gl` les supporte, sinon ombre simulée sous chaque panneau.
+- **Statut :** la teinte des cellules suit la production du panneau ; un panneau en alerte se soulève et pulse (indice par le mouvement en plus de la couleur) ; un panneau sans données est grisé et transparent.
+- **Flux d'énergie :** un conteneur de batterie et un poste de raccordement au réseau dans la scène ; des particules vont des panneaux vers la batterie et vers le réseau (ou du réseau et de la batterie vers le site) selon le signe et la valeur de `batteryPower` et `gridPower` de la dernière mesure du site ; le niveau de la batterie est visible sur le conteneur.
+- La logique de calcul (position du soleil, caméra bornée, débits des flux, teinte selon la production) est dans des fonctions pures de `src/utils/`, testées ; la scène ne fait que les afficher.
+- Mettre à jour le suivi de D013, la cartographie (structure de `src/components/` et `src/utils/`) et la maquette ou la charte si de nouvelles couleurs sont nécessaires (jetons de `src/theme/` uniquement).
+
+**Critères d'acceptation :**
+- [ ] Sur le téléphone de test : rotation, zoom et retour à la vue de départ fonctionnent ; la caméra ne passe jamais sous le sol.
+- [ ] Les suiveurs suivent l'angle du site ; le soleil et la lumière changent avec l'heure et l'ensoleillement (test des fonctions pures).
+- [ ] Les flux affichés correspondent au sens et à la proportion de `batteryPower` et `gridPower` (test) ; le niveau de la batterie est visible.
+- [ ] Un panneau en alerte se distingue sans dépendre de la couleur ; l'appui sur un panneau ouvre toujours sa fiche.
+- [ ] Fluide sur le téléphone de test avec les 20 panneaux, en thème clair et sombre ; aucune couleur écrite en dur.
+- [ ] Aucune information n'est disponible uniquement en 3D ; le résumé lu par le lecteur d'écran reste à jour.
+- [ ] Suivi de D013 et cartographie à jour.
+
+**Dépend de :** [#148](#148--mobile--la-vue-3d-plante-encore-au-montage-de-la-vue-gl) · **Références :** [D013](../journal/decisions/D013-vue-3d-bonus.md), [D038](../journal/decisions/D038-rotation-des-panneaux.md), [charte graphique](05-charte-graphique.md)
+
 ## 11. Ajouts suite au changement de broker
 
 Issues ajoutées le 6 novembre 2026 ([D023](../journal/decisions/D023-broker-mosquitto-auto-heberge.md), [D024](../journal/decisions/D024-objet-simule-et-connexion-wokwi.md)). Elles appartiennent à la milestone **M2 · Fil de bout en bout**.
