@@ -34,23 +34,30 @@ void printFingerprint() {
   }
 }
 
-// Requête HTTP(S) vers l'API d'enrôlement. Renvoie le code HTTP (négatif si l'API est injoignable) et
+// Connexion conservée entre les requêtes de l'enrôlement (D040). Chaque poignée de main TLS coûte plus de
+// 30 s de calcul à l'ESP32 émulé : la demande et toutes les interrogations de suivi passent donc par la même
+// connexion, tant que Caddy la garde ouverte (5 minutes d'inactivité par défaut, pour un suivi toutes les
+// 3 s). Les objets sont au niveau du module : un `HTTPClient` local fermerait la connexion à sa destruction.
+// Un seul des deux clients sert, selon que `ENROLLMENT_URL` est en https ou en http (développement local).
+WiFiClientSecure secureClient;
+WiFiClient plainClient;
+HTTPClient http;
+bool caCertSet = false;
+
+// Ferme la connexion et libère sa mémoire (environ 40 ko pour une session TLS). Appelée dès que
+// l'enrôlement est terminé, pour ne pas garder une seconde session TLS à côté de MQTT, et après toute erreur
+// de transport, car l'état de la connexion est alors inconnu.
+void closeConnection() {
+  secureClient.stop();
+  plainClient.stop();
+}
+
+// Une requête HTTP(S) sur `client`. La connexion est ouverte si elle ne l'est pas déjà et, grâce à
+// `setReuse(true)`, `http.end()` la laisse ouverte. Renvoie le code HTTP (négatif si l'API est injoignable) et
 // copie le corps de la réponse dans `response`.
-int callApi(const char *path, const char *body) {
-  char url[160];
-  snprintf(url, sizeof(url), "%s%s", ENROLLMENT_URL, path);
-  HTTPClient http;
-  WiFiClient plain;
-  WiFiClientSecure secure;
-  const bool https = strncmp(url, "https://", 8) == 0;
-  if (https) {
-#ifdef ENROLLMENT_CA_CERT
-    secure.setCACert(ENROLLMENT_CA_CERT);
-#endif
-    if (!http.begin(secure, url)) return -1;
-  } else if (!http.begin(plain, url)) {
-    return -1;
-  }
+int sendRequest(WiFiClient &client, const char *url, const char *body) {
+  if (!http.begin(client, url)) return -1;
+  http.setReuse(true);
   http.setTimeout(ENROLLMENT_HTTP_TIMEOUT_MS);
   http.addHeader("Accept", "application/json");
   int code;
@@ -62,10 +69,36 @@ int callApi(const char *path, const char *body) {
   }
   response[0] = '\0';
   if (code > 0) {
+    // Le corps doit être lu en entier, sinon la connexion ne peut plus servir à la requête suivante.
     const String text = http.getString();
     snprintf(response, sizeof(response), "%s", text.c_str());
   }
   http.end();
+  return code;
+}
+
+// Requête vers l'API d'enrôlement, sur la connexion conservée. Si le serveur l'avait fermée sans que l'objet
+// s'en aperçoive, une seule nouvelle tentative est faite sur une connexion neuve. Les demandes sont sans
+// danger à rejouer : une même demande (même empreinte) reçoit la réponse de la première (D035).
+int callApi(const char *path, const char *body) {
+  char url[160];
+  snprintf(url, sizeof(url), "%s%s", ENROLLMENT_URL, path);
+  const bool https = strncmp(url, "https://", 8) == 0;
+  WiFiClient &client = https ? static_cast<WiFiClient &>(secureClient) : plainClient;
+#ifdef ENROLLMENT_CA_CERT
+  if (https && !caCertSet) {
+    secureClient.setCACert(ENROLLMENT_CA_CERT);  // une seule fois : le certificat survit à stop()
+    caCertSet = true;
+  }
+#endif
+  const bool wasOpen = client.connected();
+  int code = sendRequest(client, url, body);
+  if (code < 0) closeConnection();
+  if (shouldRetryOnFreshConnection(code, wasOpen)) {
+    Serial.println("Enrôlement : connexion fermée par le serveur, nouvelle connexion.");
+    code = sendRequest(client, url, body);
+    if (code < 0) closeConnection();
+  }
   return code;
 }
 
@@ -101,6 +134,7 @@ void handleDecision() {
   certificateExpiresAt = parseIsoUtc(expires);
   certificateGeneration++;
   phase = Phase::Ready;
+  closeConnection();  // enrôlement terminé : plus de session TLS HTTPS à côté de MQTT
   Serial.printf("Certificat reçu, valable jusqu'au %s\n", expires);
 }
 
@@ -174,7 +208,9 @@ void checkCertificate() {
   }
   char path[96];
   snprintf(path, sizeof(path), "/enrollments/%s", identity.fingerprint);
-  if (callApi(path, nullptr) != 200) return;  // API momentanément injoignable : on garde le certificat
+  const int code = callApi(path, nullptr);
+  closeConnection();  // un contrôle ne garde aucune connexion ouverte à côté de MQTT
+  if (code != 200) return;  // API momentanément injoignable : on garde le certificat
   const EnrollmentStatus status = parseEnrollmentStatus(response);
   if (status == EnrollmentStatus::Revoked) {
     startOver("Certificat révoqué par un exploitant");

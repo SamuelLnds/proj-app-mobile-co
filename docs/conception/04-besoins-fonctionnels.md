@@ -193,6 +193,7 @@ M2 (données) et M8 (interface) avancent en parallèle après le socle ; M3 et M
 | #145 | Robustesse : distinguer broker en panne et objet hors ligne | Livraison | api, mobile |
 | #146 | API : un test de la révocation échoue quand le numéro de série commence par 00 | M9 | api |
 | #148 | Mobile : la vue 3D plante encore au montage de la vue GL | Bonus | mobile |
+| #150 | Firmware : enrôlement sans poignée de main TLS à chaque requête | M9 | firmware, infra, docs |
 
 ---
 
@@ -1415,6 +1416,40 @@ java.lang.IllegalStateException: Didn't find a correct constructor for class ht1
 - [ ] `adb logcat -b crash` ne montre plus d'erreur pour `fr.solar.mobile` après ouverture de la vue 3D.
 
 **Dépend de :** — · **Références :** [#140](#140--mobile--louverture-de-la-vue-3d-fait-planter-lapp), [D013](../journal/decisions/D013-vue-3d-bonus.md)
+
+### #150 · Firmware : enrôlement sans poignée de main TLS à chaque requête
+
+**Labels :** `bug`, `area:firmware`, `area:infra`, `priority:core`
+
+**Contexte :** après la correction de #143, l'enrôlement dans Wokwi reste lent. `callApi()` (`src/enrollment.cpp`) crée à chaque appel un `WiFiClientSecure` et un `HTTPClient` locaux, puis ferme la connexion : chaque requête refait une poignée de main TLS complète. Avec l'ancien certificat ECDSA P-384 de Caddy, elle prenait 34 à plus de 60 s de calcul sur l'ESP32 émulé (Caddy coupe au-delà de 60 s). Capture réseau sur le VPS du 15/12/2026 :
+
+| Étape de l'enrôlement | Durée |
+|---|---|
+| `POST /v1/enrollments` reçu par l'API | 34 s après l'ouverture de la connexion |
+| Interrogation de suivi `GET /v1/enrollments/{empreinte}` | 47 s de poignée de main |
+| Connexion MQTT en TLS mutuel | 12 s |
+
+Environ une minute s'écoule entre l'acceptation par l'exploitant et la mise en ligne, et les demandes restent longtemps affichées comme non résolues dans l'app. Pour comparer, la vérification du certificat **RSA** du broker par l'ESP32 prend 0,6 s sur la même capture.
+
+**À faire :**
+- Serveur (fait le 16/12/2026) : Caddy sert un certificat **RSA 2048** (`key_type rsa2048` dans le bloc `tls`), vérifié bien plus vite par l'ESP32. Reporter la ligne dans `infra/vps/Caddyfile` et documenter la procédure : changer `key_type` ne suffit pas, il faut mettre de côté le certificat existant puis redémarrer Caddy. La chaîne (feuille RSA 2048, `YR1`, `Root YR`) se vérifie avec `infra/mosquitto/letsencrypt-roots.pem` : le firmware n'a rien à changer de ce côté.
+- Firmware : conserver la connexion HTTPS entre les requêtes de l'enrôlement (`WiFiClientSecure` et `HTTPClient` au niveau du module, `setCACert` une fois, `setReuse(true)`). La demande puis toutes les interrogations de suivi passent par la même connexion tant que Caddy la garde ouverte (délai d'inactivité de 5 min par défaut).
+- Une seule nouvelle tentative, sur une connexion neuve, si le serveur a fermé la connexion conservée.
+- Fonctionner aussi en HTTP (`plain`, développement local) ; libérer la connexion une fois l'enrôlement terminé (`Phase::Ready`) pour ne pas garder, à côté de MQTT, une seconde session TLS d'environ 40 ko ; le contrôle de secours du certificat (#143) ouvre une connexion et la referme aussitôt.
+- Ne pas changer le comportement fonctionnel de l'enrôlement ([D027](../journal/decisions/D027-certificat-objet-et-enrolement.md), [D035](../journal/decisions/D035-signature-des-certificats-par-l-api.md)), ni les délais ni les constantes partagées.
+- Mettre à jour la conception, le README du firmware, `infra/README.md` et les dossiers ; fiche de décision.
+
+**Critères d'acceptation :**
+- [ ] `infra/vps/Caddyfile` porte `key_type rsa2048` et la procédure de changement de type de certificat est documentée (`infra/README.md`).
+- [ ] Le certificat servi par le VPS est de type RSA 2048 : `openssl s_client -connect <domaine>:443 -servername <domaine>` indique `Server public key is 2048 bit` et un échange `RSA`.
+- [ ] L'enrôlement réutilise la même connexion HTTPS pour la demande et les interrogations de suivi (une seule poignée de main).
+- [ ] La connexion est fermée au passage en `Phase::Ready` ; le contrôle de secours du certificat la referme après chaque appel.
+- [ ] Une fermeture de la connexion par le serveur est rattrapée par une seule nouvelle tentative ; le mode HTTP (`plain`) fonctionne.
+- [ ] Le test de la décision de nouvelle tentative (`include/enrollment_text.h`) passe ; lint, types et tests passent.
+- [ ] La cartographie technique, l'UML (séquence 4.7), le README du firmware, `infra/README.md` et le dossier technique sont à jour ; une fiche de décision ([D040](../journal/decisions/D040-connexion-https-conservee-et-certificat-rsa.md)) donne les mesures, les options et le choix.
+- [ ] Vérification dans Wokwi (à faire par le binôme) : une seule poignée de main HTTPS pendant l'enrôlement, mise en ligne de l'objet en quelques secondes après l'acceptation, firmware compilé sous PlatformIO.
+
+**Dépend de :** [#143](#143--firmware--le-contrôle-du-certificat-ne-bloque-plus-lobjet) · **Références :** [#83](#83--firmware--enrôlement-et-connexion-par-certificat), [D027](../journal/decisions/D027-certificat-objet-et-enrolement.md), [D028](../journal/decisions/D028-hebergement-vps.md), [D039](../journal/decisions/D039-controle-du-certificat-sur-evenement.md), [UML, section 4.7](02-uml.md)
 
 ## 11. Ajouts suite au changement de broker
 

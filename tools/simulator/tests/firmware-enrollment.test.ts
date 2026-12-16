@@ -80,4 +80,20 @@ describe("textes d'enrôlement du firmware", () => {
     }
     expect(Number(program!.run(["iso", "pas une date"])[0])).toBe(0);
   });
+
+  itWithCompiler(
+    "ne retente sur une connexion neuve que si la connexion conservée a été coupée",
+    () => {
+      const decision = (code: number, wasOpen: boolean) =>
+        program!.run(["retry", String(code), wasOpen ? "1" : "0"])[0];
+      // Erreurs d'envoi ou de connexion perdue sur une connexion conservée : une nouvelle tentative.
+      for (const code of [-2, -3, -4, -5]) expect(decision(code, true)).toBe("retry");
+      // Connexion qui venait d'être ouverte : le serveur est réellement injoignable.
+      for (const code of [-1, -2, -3, -4, -5, -11]) expect(decision(code, false)).toBe("no-retry");
+      // Refus de connexion, dépassement de délai : jamais de nouvelle tentative (attente doublée).
+      for (const code of [-1, -11]) expect(decision(code, true)).toBe("no-retry");
+      // Réponses HTTP : rien à rejouer.
+      for (const code of [200, 202, 404, 409, 500]) expect(decision(code, true)).toBe("no-retry");
+    },
+  );
 });

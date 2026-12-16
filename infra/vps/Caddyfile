@@ -7,6 +7,8 @@
 
 {$SOLAR_DOMAIN} {
 	tls {
+		# Certificat RSA : un ESP32 vérifie une chaîne RSA bien plus vite qu'une chaîne ECDSA (D040).
+		key_type rsa2048
 		issuer acme {
 			# Certificat Let's Encrypt obtenu par le défi TLS-ALPN sur 443, le seul port ouvert.
 			disable_http_challenge

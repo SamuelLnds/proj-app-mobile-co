@@ -142,3 +142,20 @@ inline int64_t parseIsoUtc(const char *text) {
   const int64_t days = static_cast<int64_t>(era) * 146097 + static_cast<int64_t>(doe) - 719468;
   return days * 86400 + hour * 3600 + minute * 60 + second;
 }
+
+// Codes d'erreur de transport de HTTPClient (HTTPClient.h), recopiés ici pour rester testables sur le poste.
+constexpr int HTTP_ERROR_SEND_HEADER_FAILED = -2;
+constexpr int HTTP_ERROR_SEND_PAYLOAD_FAILED = -3;
+constexpr int HTTP_ERROR_NOT_CONNECTED = -4;
+constexpr int HTTP_ERROR_CONNECTION_LOST = -5;
+
+// Faut-il refaire une requête sur une connexion neuve (D040) ? Oui seulement si la connexion conservée a
+// été fermée par le serveur sans que l'objet s'en aperçoive : la requête échoue à l'envoi ou à la lecture
+// (connexion perdue). Pas de nouvelle tentative sur une connexion qui venait d'être ouverte (le serveur est
+// alors réellement injoignable), ni après un dépassement de délai (l'attente serait doublée et la demande
+// pourrait être traitée deux fois).
+inline bool shouldRetryOnFreshConnection(int httpCode, bool connectionWasOpen) {
+  if (!connectionWasOpen) return false;
+  return httpCode == HTTP_ERROR_SEND_HEADER_FAILED || httpCode == HTTP_ERROR_SEND_PAYLOAD_FAILED ||
+         httpCode == HTTP_ERROR_NOT_CONNECTED || httpCode == HTTP_ERROR_CONNECTION_LOST;
+}
