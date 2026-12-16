@@ -10,13 +10,14 @@ import * as THREE from "three";
 import type { ColorTokens } from "../theme/tokens";
 import {
   CAMERA_FOV_DEG,
-  cameraTarget,
   homeAzimuth,
   cameraLimits,
   cameraPosition,
   clampView,
   dampView,
+  homeFocus,
   homeView,
+  type Vec3,
   introView,
   orbit,
   zoom,
@@ -75,6 +76,15 @@ export interface Park3DSceneProps {
 interface CameraControls {
   current: CameraView;
   target: CameraView;
+  /** Point visé, et celui vers lequel il glisse (vue de départ recentrée sur la scène). */
+  focus: Vec3;
+  focusTarget: Vec3;
+}
+
+/** Retour à la vue de départ (vue et point visé). */
+function goHome(c: CameraControls, extent: number, trackerAngle: number) {
+  c.target = homeView(extent, trackerAngle);
+  c.focusTarget = homeFocus(extent, trackerAngle);
 }
 
 /** Date courante, rafraîchie chaque minute (position du soleil). */
@@ -102,10 +112,15 @@ function CameraRig({
     // Arrivée lente à l'ouverture, puis suivi plus nerveux des gestes.
     const rate = clock.elapsedTime < 1.8 ? 2.4 : 10;
     c.current = dampView(c.current, c.target, delta, rate);
-    const target = cameraTarget(extent);
-    const [x, y, z] = cameraPosition(c.current, target);
+    const k = 1 - Math.exp(-rate * Math.max(delta, 0));
+    c.focus = [
+      c.focus[0] + (c.focusTarget[0] - c.focus[0]) * k,
+      c.focus[1] + (c.focusTarget[1] - c.focus[1]) * k,
+      c.focus[2] + (c.focusTarget[2] - c.focus[2]) * k,
+    ];
+    const [x, y, z] = cameraPosition(c.current, c.focus);
     camera.position.set(x, y, z);
-    camera.lookAt(target[0], target[1], target[2]);
+    camera.lookAt(c.focus[0], c.focus[1], c.focus[2]);
   });
   return null;
 }
@@ -648,6 +663,8 @@ export default function Park3DScene({
   const controls = useRef<CameraControls>({
     current: introView(extent, trackerAngle),
     target: homeView(extent, trackerAngle),
+    focus: homeFocus(extent, trackerAngle),
+    focusTarget: homeFocus(extent, trackerAngle),
   });
   const extentRef = useRef(extent);
   extentRef.current = extent;
@@ -657,7 +674,7 @@ export default function Park3DScene({
   // après le premier affichage) et l'étendue du parc.
   const touched = useRef(false);
   useEffect(() => {
-    if (!touched.current) controls.current.target = homeView(extent, trackerAngle);
+    if (!touched.current) goHome(controls.current, extent, trackerAngle);
   }, [extent, trackerAngle]);
 
   const gestures = useMemo(() => {
@@ -733,7 +750,7 @@ export default function Park3DScene({
       at - t.lastAt < DOUBLE_TAP_MS &&
       Math.hypot(t.x - t.lastX, t.y - t.lastY) < DOUBLE_TAP_DISTANCE
     ) {
-      controls.current.target = homeView(extentRef.current, trackerRef.current);
+      goHome(controls.current, extentRef.current, trackerRef.current);
       t.lastAt = 0;
     } else {
       t.lastAt = at;
@@ -746,7 +763,7 @@ export default function Park3DScene({
     <View style={styles.fill} {...gestures} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
       <Canvas
         camera={{
-          position: cameraPosition(controls.current.current, cameraTarget(extent)),
+          position: cameraPosition(controls.current.current, controls.current.focus),
           fov: CAMERA_FOV_DEG,
           far: 2000,
         }}

@@ -1,11 +1,10 @@
 import {
-  CAMERA_FOV_DEG,
   cameraLimits,
-  cameraTarget,
   fitDistance,
+  homeFocus,
+  projectToScreen,
   homeAzimuth,
-  sceneBounds,
-  VIEW_ASPECT,
+  sceneCorners,
   cameraPosition,
   dampView,
   homeView,
@@ -76,48 +75,44 @@ describe("caméra de la vue 3D", () => {
   });
 
   it("la vue de départ se place du côté vers lequel regardent les faces", () => {
-    // À plat : depuis le sud (z > 0), un peu de côté.
-    const flat = cameraPosition(homeView(extent, 0), cameraTarget(extent));
-    expect(flat[2]).toBeGreaterThan(cameraTarget(extent)[2]);
-    // Angle négatif = est (-x) ; positif = ouest (+x).
-    const east = cameraPosition(homeView(extent, -60), cameraTarget(extent));
-    const west = cameraPosition(homeView(extent, 60), cameraTarget(extent));
-    expect(east[0]).toBeLessThan(cameraTarget(extent)[0]);
-    expect(west[0]).toBeGreaterThan(cameraTarget(extent)[0]);
-    expect(homeAzimuth(-60)).toBeCloseTo(-homeAzimuth(60) + 0, 5);
+    const pos = (angle: number) =>
+      cameraPosition(homeView(extent, angle), homeFocus(extent, angle));
+    // À plat : depuis le sud (z > 0) ; angle négatif = est (-x), positif = ouest (+x).
+    expect(pos(0)[2]).toBeGreaterThan(homeFocus(extent, 0)[2]);
+    expect(pos(-60)[0]).toBeLessThan(homeFocus(extent, -60)[0]);
+    expect(pos(60)[0]).toBeGreaterThan(homeFocus(extent, 60)[0]);
+    expect(homeAzimuth(-60)).toBeCloseTo(-homeAzimuth(60), 5);
   });
 
-  it("la vue de départ cadre le parc, la batterie et le poste réseau avec une marge", () => {
+  it("la vue de départ remplit le cadre : scène projetée centrée, 85 à 95 % de la largeur", () => {
     for (const angle of [-60, 0, 45]) {
       const view = homeView(extent, angle);
-      const target = cameraTarget(extent);
-      const [cx, cy, cz] = cameraPosition(view, target);
-      const b = sceneBounds(extent);
-      const tanV = Math.tan((CAMERA_FOV_DEG * Math.PI) / 360);
-      // Base de la caméra : avant (vers la cible), droite, haut.
-      const f = [target[0] - cx, target[1] - cy, target[2] - cz];
-      const n = Math.hypot(...f);
-      const fw = f.map((v) => v / n);
-      const right = [Math.cos(view.azimuth), 0, -Math.sin(view.azimuth)];
-      const up = [
-        fw[1]! * right[2]! - fw[2]! * right[1]!,
-        fw[2]! * right[0]! - fw[0]! * right[2]!,
-        fw[0]! * right[1]! - fw[1]! * right[0]!,
-      ];
-      const dot = (a: number[], v: number[]) => a[0]! * v[0]! + a[1]! * v[1]! + a[2]! * v[2]!;
-      for (const x of [b.minX, b.maxX]) {
-        for (const z of [b.minZ, b.maxZ]) {
-          for (const y of [0, b.maxY]) {
-            const p = [x - cx, y - cy, z - cz];
-            const depth = dot(p, fw);
-            expect(Math.abs(dot(p, right)) / depth).toBeLessThan(tanV * VIEW_ASPECT);
-            expect(Math.abs(dot(p, up)) / depth).toBeLessThan(tanV);
-          }
-        }
-      }
-      expect(view.distance).toBeCloseTo(
-        Math.min(fitDistance(extent, view.azimuth, view.elevation), limits.maxDistance),
-      );
+      const focus = homeFocus(extent, angle);
+      const screen = sceneCorners(extent).map((c) => projectToScreen(c, view, focus));
+      const xs = screen.map((s) => s[0]);
+      const ys = screen.map((s) => s[1]);
+      // Tout est dans le cadre.
+      expect(Math.max(...xs, ...ys)).toBeLessThanOrEqual(1);
+      expect(Math.min(...xs, ...ys)).toBeGreaterThanOrEqual(-1);
+      // Le plus grand côté projeté occupe au moins 85 % du cadre (bords à ±1, soit 2 de large).
+      const fill =
+        Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) / 2;
+      expect(fill).toBeGreaterThan(0.85);
+      // Centrée : pas de grande étendue vide d'un seul côté.
+      expect(Math.abs(Math.max(...xs) + Math.min(...xs))).toBeLessThan(0.1);
+      expect(Math.abs(Math.max(...ys) + Math.min(...ys))).toBeLessThan(0.1);
     }
+  });
+
+  it("fitDistance est serrée : un sommet touche le bord du cadre (à la marge près)", () => {
+    const view = homeView(extent, 0);
+    const focus = homeFocus(extent, 0);
+    const d = fitDistance(extent, view.azimuth, view.elevation, focus);
+    const screen = sceneCorners(extent).map((c) =>
+      projectToScreen(c, { ...view, distance: d }, focus),
+    );
+    const widest = Math.max(...screen.flat().map(Math.abs));
+    expect(widest).toBeGreaterThan(0.9);
+    expect(widest).toBeLessThanOrEqual(1);
   });
 });

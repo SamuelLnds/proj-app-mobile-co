@@ -26,8 +26,8 @@ export const MIN_CAMERA_HEIGHT = 0.5;
 /** Champ vertical de la caméra (°) et rapport largeur/hauteur supposé de la vue 3D. */
 export const CAMERA_FOV_DEG = 55;
 export const VIEW_ASPECT = 1.05;
-/** Marge autour de la scène dans le cadre (1,12 = 12 %). */
-const FRAME_MARGIN = 1.12;
+/** Marge autour de la scène dans le cadre (1,06 = 6 %). */
+const FRAME_MARGIN = 1.06;
 /** Hauteur angulaire de la vue de départ (rad, ≈ 17°) : laisse un cinquième de ciel. */
 const HOME_ELEVATION = 0.3;
 /** Radians de rotation par pixel de glissement. */
@@ -54,11 +54,14 @@ export function clampView(view: CameraView, limits: CameraLimits): CameraView {
   };
 }
 
-/** Vue de départ : en plongée depuis le sud-est (celle de la vue 3D d'origine). */
+/** Vue de départ : du côté des faces, cadrée sur le parc, la batterie et le poste réseau. */
 export function homeView(extent: number, trackerAngle = 0): CameraView {
-  const azimuth = homeAzimuth(trackerAngle);
-  const distance = fitDistance(extent, azimuth, HOME_ELEVATION);
-  return clampView({ azimuth, elevation: HOME_ELEVATION, distance }, cameraLimits(extent));
+  return clampView(homeFraming(extent, trackerAngle).view, cameraLimits(extent));
+}
+
+/** Point visé par la vue de départ (centre de la scène projetée). */
+export function homeFocus(extent: number, trackerAngle = 0): Vec3 {
+  return homeFraming(extent, trackerAngle).focus;
 }
 
 /**
@@ -68,66 +71,120 @@ export function homeView(extent: number, trackerAngle = 0): CameraView {
  */
 export function homeAzimuth(trackerAngle: number): number {
   const angle = (trackerAngle * Math.PI) / 180;
-  // Normale du panneau incliné de 30° vers le sud : composante est-ouest sin(angle), nord-sud cos(angle)/2.
+  // Composantes est-ouest sin(angle) et nord-sud cos(angle)/2 : les faces regardent vers le sud
+  // sans angle, vers l'est ou l'ouest quand le suiveur tourne.
   const facing = Math.atan2(Math.sin(angle), 0.5 * Math.cos(angle));
   return facing + 0.35 * Math.max(0, 1 - Math.abs(trackerAngle) / 30);
 }
 
-export interface SceneBounds {
-  minX: number;
-  maxX: number;
-  minZ: number;
-  maxZ: number;
-  maxY: number;
-}
+export type Vec3 = [number, number, number];
 
-/** Boîte englobante du parc, de la batterie et du poste réseau (m). */
-export function sceneBounds(extent: number): SceneBounds {
+/** Sommets des boîtes englobantes du parc, de la batterie et du poste réseau (m). */
+export function sceneCorners(extent: number): Vec3[] {
   const { battery, grid } = sceneNodes(extent);
-  return {
-    minX: Math.min(battery[0], grid[0]) - 3.4,
-    maxX: extent,
-    minZ: Math.min(-extent, battery[2] - 3),
-    maxZ: Math.max(extent, grid[2] + 3),
-    maxY: 6.8,
-  };
+  // Les tables les plus éloignées du centre sont à `extent - 3` ; elles débordent de leur demi-taille.
+  const park = extent - 1.2;
+  const boxes: [number, number, number, number, number][] = [
+    [-park, park, -park, park, 3],
+    [
+      Math.min(battery[0], grid[0]) - 3.4,
+      Math.min(battery[0], grid[0]) + 3.4,
+      battery[2] - 3,
+      grid[2] + 3,
+      6.8,
+    ],
+  ];
+  const corners: Vec3[] = [];
+  for (const [x0, x1, z0, z1, h] of boxes) {
+    for (const x of [x0, x1])
+      for (const z of [z0, z1]) for (const y of [0, h]) corners.push([x, y, z]);
+  }
+  return corners;
 }
 
-/** Point visé : le centre de la boîte englobante, un peu au-dessus du sol. */
-export function cameraTarget(extent: number): [number, number, number] {
-  const b = sceneBounds(extent);
-  return [(b.minX + b.maxX) / 2, 1.5, (b.minZ + b.maxZ) / 2];
-}
-
-/** Distance à laquelle toute la boîte englobante tient dans le champ, avec une marge. */
-export function fitDistance(extent: number, azimuth: number, elevation: number): number {
-  const b = sceneBounds(extent);
-  const target = cameraTarget(extent);
-  const tanV = Math.tan((CAMERA_FOV_DEG * Math.PI) / 360);
-  const tanH = tanV * VIEW_ASPECT;
+/** Repère de la caméra : direction vers la caméra, droite et haut. */
+function cameraBasis(azimuth: number, elevation: number) {
   const [sa, ca, se, ce] = [
     Math.sin(azimuth),
     Math.cos(azimuth),
     Math.sin(elevation),
     Math.cos(elevation),
   ];
+  return {
+    toward: [ce * sa, se, ce * ca] as Vec3,
+    right: [ca, 0, -sa] as Vec3,
+    up: [-se * sa, ce, -se * ca] as Vec3,
+    forwardGround: [-sa, 0, -ca] as Vec3,
+    se,
+  };
+}
+
+const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+
+/**
+ * Distance minimale pour que la scène projetée tienne dans le champ (marge comprise) quand la
+ * caméra vise `focus`. Coordonnées d'écran normalisées : abscisse sur la largeur, ordonnée sur la
+ * hauteur, bords à ±1.
+ */
+export function fitDistance(
+  extent: number,
+  azimuth: number,
+  elevation: number,
+  focus: Vec3,
+): number {
+  const basis = cameraBasis(azimuth, elevation);
+  const tanV = Math.tan((CAMERA_FOV_DEG * Math.PI) / 360);
+  const tanH = tanV * VIEW_ASPECT;
   let distance = 0;
-  for (const x of [b.minX, b.maxX]) {
-    for (const z of [b.minZ, b.maxZ]) {
-      for (const y of [0, b.maxY]) {
-        const p = [x - target[0], y - target[1], z - target[2]] as const;
-        const toward = p[0] * ce * sa + p[1] * se + p[2] * ce * ca;
-        const right = Math.abs(p[0] * ca - p[2] * sa);
-        const up = Math.abs(-p[0] * se * sa + p[1] * ce - p[2] * se * ca);
-        distance = Math.max(
-          distance,
-          toward + (right * FRAME_MARGIN) / tanH,
-          toward + (up * FRAME_MARGIN) / tanV,
-        );
-      }
-    }
+  for (const corner of sceneCorners(extent)) {
+    const p: Vec3 = [corner[0] - focus[0], corner[1] - focus[1], corner[2] - focus[2]];
+    distance = Math.max(
+      distance,
+      dot(p, basis.toward) + (Math.abs(dot(p, basis.right)) * FRAME_MARGIN) / tanH,
+      dot(p, basis.toward) + (Math.abs(dot(p, basis.up)) * FRAME_MARGIN) / tanV,
+    );
   }
   return distance;
+}
+
+/** Position d'un point à l'écran (−1 à 1) pour une caméra qui vise `focus` à `distance`. */
+export function projectToScreen(point: Vec3, view: CameraView, focus: Vec3): [number, number] {
+  const basis = cameraBasis(view.azimuth, view.elevation);
+  const tanV = Math.tan((CAMERA_FOV_DEG * Math.PI) / 360);
+  const tanH = tanV * VIEW_ASPECT;
+  const p: Vec3 = [point[0] - focus[0], point[1] - focus[1], point[2] - focus[2]];
+  const depth = view.distance - dot(p, basis.toward);
+  return [dot(p, basis.right) / (depth * tanH), dot(p, basis.up) / (depth * tanV)];
+}
+
+/**
+ * Cadrage de départ : le point visé est décalé jusqu'à ce que la boîte projetée soit centrée dans
+ * le champ (plus de premier plan vide), puis la distance est resserrée sur cette boîte.
+ */
+export function homeFraming(extent: number, trackerAngle = 0): { view: CameraView; focus: Vec3 } {
+  const azimuth = homeAzimuth(trackerAngle);
+  const elevation = HOME_ELEVATION;
+  const basis = cameraBasis(azimuth, elevation);
+  const tanV = Math.tan((CAMERA_FOV_DEG * Math.PI) / 360);
+  const tanH = tanV * VIEW_ASPECT;
+  const corners = sceneCorners(extent);
+  let focus: Vec3 = [0, 1.5, 0];
+  let distance = fitDistance(extent, azimuth, elevation, focus);
+  for (let i = 0; i < 8; i++) {
+    const view = { azimuth, elevation, distance };
+    const screen = corners.map((c) => projectToScreen(c, view, focus));
+    const mx = (Math.max(...screen.map((s) => s[0])) + Math.min(...screen.map((s) => s[0]))) / 2;
+    const my = (Math.max(...screen.map((s) => s[1])) + Math.min(...screen.map((s) => s[1]))) / 2;
+    // Décaler le point visé vers la droite (+) ou l'avant au sol (+) déplace la scène à l'écran en sens inverse.
+    const ground = (my * distance * tanV) / basis.se;
+    focus = [
+      focus[0] + basis.right[0] * mx * distance * tanH + basis.forwardGround[0] * ground,
+      focus[1],
+      focus[2] + basis.right[2] * mx * distance * tanH + basis.forwardGround[2] * ground,
+    ];
+    distance = fitDistance(extent, azimuth, elevation, focus);
+  }
+  return { view: { azimuth, elevation, distance }, focus };
 }
 
 /** Vue d'où part l'arrivée animée : plus loin et plus haut, de l'autre côté du parc. */
