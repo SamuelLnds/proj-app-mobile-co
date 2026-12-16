@@ -73,7 +73,9 @@ bool simulatedFault() { return faultActive; }
 
 float readIrradiance() { return irradianceFromRaw(readAveragedRaw(PIN_LDR)); }
 
-float readProduction() { return productionFromRaw(readAveragedRaw(PIN_POT), faultActive); }
+float readLossPercent() { return lossPercentFromRaw(readAveragedRaw(PIN_POT)); }
+
+float readProduction() { return productionFrom(readIrradiance(), readLossPercent(), faultActive); }
 
 void readTrackerLight(double &eastLux, double &westLux) {
   eastLux = luxFromRaw(readAveragedRaw(PIN_LDR_EAST));

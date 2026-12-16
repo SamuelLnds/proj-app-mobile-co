@@ -1,4 +1,4 @@
-// Entrées-sorties du mode panneaux : lecture de l'ensoleillement du site, publication des mesures.
+// Entrées-sorties du mode panneaux : lecture de l'ensoleillement et de la production du site, publication des mesures.
 // Ce mode tourne toujours, que le simulateur joue l'objet du site ou non.
 import {
   PANEL_MEASUREMENT_PERIOD_S,
@@ -21,10 +21,11 @@ export type PanelsOptions = {
 /**
  * Démarre le mode panneaux ; renvoie la fonction d'arrêt de la minuterie.
  *
- * L'ensoleillement vient toujours de la dernière mesure du site reçue sur le broker, y compris
- * en mode objet du site (le simulateur reçoit alors ses propres mesures) : un seul chemin,
- * identique à celui de l'API. Tant qu'aucune mesure n'a été reçue, rien n'est publié : publier
- * 0 W fausserait l'alerte de production faible, alors que l'absence de message donne `no_data`.
+ * L'ensoleillement et la production viennent toujours de la dernière mesure du site reçue sur le
+ * broker, y compris en mode objet du site (le simulateur reçoit alors ses propres mesures) : un seul
+ * chemin, identique à celui de l'API. Chaque panneau produit sa part de la production du site (D041).
+ * Tant qu'aucune mesure n'a été reçue, rien n'est publié : publier 0 W fausserait l'alerte de
+ * production faible, alors que l'absence de message donne `no_data`.
  */
 export function startPanelsMode(
   client: PanelsClient,
@@ -35,7 +36,7 @@ export function startPanelsMode(
   const siteTopic = siteMeasurementsTopic(options.siteCode);
   const codes = panelCodesToPublish(options.extraPanels);
   const faulty = new Set(options.faultyPanels);
-  let irradiance: number | null = null;
+  let site: { irradiance: number; production: number } | null = null;
 
   // À chaque (re)connexion : abonnement (la session ne conserve pas les abonnements).
   client.on("connect", () => {
@@ -58,15 +59,16 @@ export function startPanelsMode(
       );
       return;
     }
-    irradiance = parsed.data.irradiance;
+    site = { irradiance: parsed.data.irradiance, production: parsed.data.production };
   });
 
   const timer = setInterval(() => {
-    if (!client.connected || irradiance === null) return;
+    if (!client.connected || site === null) return;
     const date = now();
     for (const code of codes) {
       const measurement = buildPanelMeasurement({
-        irradiance,
+        irradiance: site.irradiance,
+        siteProduction: site.production,
         faulty: faulty.has(code),
         random: random(),
         now: date,

@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import * as contracts from "@solar/contracts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { productionFor } from "../src/device/sun";
 import { compileProgram, findCompiler, firmwareDir, type CompiledProgram } from "./helpers/cpp";
 
 describe("config.h du firmware", () => {
@@ -30,6 +31,7 @@ describe("config.h du firmware", () => {
     "DEMO_SITE_BATTERY_CAPACITY_WH",
     "DEMO_SITE_MAX_CHARGE_POWER_W",
     "DEMO_SITE_PRODUCTION_FACTOR",
+    "DEMO_SITE_MAX_LOSS_PCT",
     "ENROLLMENT_POLL_PERIOD_S",
     "TRACKER_MAX_ANGLE_DEG",
     "TRACKER_STOW_ANGLE_DEG",
@@ -109,14 +111,24 @@ describe("messages produits par le firmware", () => {
     }
   });
 
-  itWithCompiler("la production suit le potentiomètre, divisée par 5 en cas de panne", () => {
+  // Même formule que la référence du simulateur (productionFor) : l'ensoleillement fixe la production,
+  // le potentiomètre donne les pertes, la panne divise par 5. L'ensoleillement du message est arrondi à
+  // 0,1 W/m², soit 0,2 W de production.
+  itWithCompiler("la production suit l'ensoleillement, réduite des pertes du potentiomètre", () => {
+    let lossy = 0;
     for (const entry of lines.map(parse).filter((e) => e.kind === "measurement")) {
-      const message = JSON.parse(entry.json) as { production: number; simulatedFault: boolean };
-      const expected =
-        ((entry.pot / 4095) * contracts.DEMO_SITE_PEAK_POWER_W) / (entry.fault ? 5 : 1);
+      const message = JSON.parse(entry.json) as {
+        irradiance: number;
+        production: number;
+        simulatedFault: boolean;
+      };
+      const lossRatio = (entry.pot / 4095) * (contracts.DEMO_SITE_MAX_LOSS_PCT / 100);
+      const expected = productionFor(message.irradiance, lossRatio) / (entry.fault ? 5 : 1);
       expect(message.simulatedFault).toBe(entry.fault);
-      expect(Math.abs(message.production - expected)).toBeLessThanOrEqual(0.05);
+      expect(Math.abs(message.production - expected)).toBeLessThanOrEqual(0.3);
+      if (entry.pot > 0 && message.irradiance > 0) lossy++;
     }
+    expect(lossy).toBeGreaterThan(0);
   });
 
   itWithCompiler("l'ensoleillement baisse quand la tension de la photorésistance monte", () => {

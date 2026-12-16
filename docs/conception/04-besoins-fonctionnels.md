@@ -195,6 +195,8 @@ M2 (données) et M8 (interface) avancent en parallèle après le socle ; M3 et M
 | #148 | Mobile : la vue 3D plante encore au montage de la vue GL | Bonus | mobile |
 | #150 | Firmware : enrôlement sans poignée de main TLS à chaque requête | M9 | firmware, infra, docs |
 
+| #152 | Simulation : production du site et des panneaux pilotée par l'ensoleillement | Livraison | firmware, simulator |
+
 ---
 
 ## 2. M0 · Conception
@@ -1450,6 +1452,28 @@ Environ une minute s'écoule entre l'acceptation par l'exploitant et la mise en 
 - [ ] Vérification dans Wokwi (à faire par le binôme) : une seule poignée de main HTTPS pendant l'enrôlement, mise en ligne de l'objet en quelques secondes après l'acceptation, firmware compilé sous PlatformIO.
 
 **Dépend de :** [#143](#143--firmware--le-contrôle-du-certificat-ne-bloque-plus-lobjet) · **Références :** [#83](#83--firmware--enrôlement-et-connexion-par-certificat), [D027](../journal/decisions/D027-certificat-objet-et-enrolement.md), [D028](../journal/decisions/D028-hebergement-vps.md), [D039](../journal/decisions/D039-controle-du-certificat-sur-evenement.md), [UML, section 4.7](02-uml.md)
+
+### #152 · Simulation : production du site et des panneaux pilotée par l'ensoleillement
+
+**Labels :** `type:feature`, `area:firmware`, `area:simulator`, `priority:core`
+
+**Contexte :** mesures de Wokwi du 16/12/2026 : le site affiche **4 000 W** pour **55 W/m²**, alors que les 20 panneaux produisent environ 11 W chacun, soit **221 W** au total. Deux entrées indépendantes produisent des chiffres incohérents : la production du site vient uniquement du potentiomètre (de 0 à 4 000 W, `productionFromRaw` du firmware), sans lien avec la photorésistance ; les panneaux simulés suivent l'ensoleillement de la dernière mesure du site (ensoleillement × 200 / 1 000, à ± 5 %), sans lien avec le potentiomètre. Le simulateur en mode objet calcule déjà la production d'après l'ensoleillement : le firmware et l'implémentation de référence divergent.
+
+**À faire :**
+- Une seule chaîne physique : **la lumière pilote toute la production**, le **potentiomètre représente les pertes du site** (encrassement, ombrage). Production du site = `DEMO_SITE_PEAK_POWER_W` × ensoleillement / 1 000 × (1 − pertes), bornée de 0 à la puissance crête, puis divisée par `FAULT_PRODUCTION_DIVISOR` quand la panne simulée est active.
+- Potentiomètre : 0 % = aucune perte, maximum = `DEMO_SITE_MAX_LOSS_PCT` (80 %, constante partagée recopiée dans `config.h`). Position par défaut dans Wokwi : 0 %, donc production pleine sans y toucher.
+- Panneaux : chacun produit la part du site (production du site / 20, à ± 5 %), lue dans la dernière mesure du site. Aucun format MQTT ne change.
+- Simulateur en mode objet : même formule (pertes à 0 par défaut, sans potentiomètre).
+- Mettre à jour le message série `Capteurs : …` (pertes), la conception (section 7 de l'UML, cartographie), le README du firmware, le dossier technique et la synthèse ; fiche de décision.
+
+**Critères d'acceptation :**
+- [x] Le firmware calcule la production avec la formule ci-dessus (`productionFrom`, `include/readings.h`) et le simulateur en mode objet avec la même (`productionFor`), comparées par le test du firmware compilé sur le poste.
+- [x] Le potentiomètre donne les pertes (0 à `DEMO_SITE_MAX_LOSS_PCT` %) et le message série `Capteurs : …` les affiche ; `DEMO_SITE_MAX_LOSS_PCT` est identique dans `@solar/contracts` et `config.h` (test).
+- [x] La somme des 20 panneaux suit la production du site, à ± 5 % près, avec pertes et avec panne simulée du site (test) ; l'écart dû à `FAULTY_PANELS` est documenté.
+- [x] L'UML (section 7), la cartographie, le README du firmware, le dossier technique et la synthèse sont à jour ; une fiche de décision donne le choix et ses alternatives.
+- [ ] Vérification dans Wokwi : curseur de lumière de 0 à 4 000 W sans toucher au potentiomètre, pertes visibles dans le moniteur série et dans l'app, somme des panneaux proche de la production du site.
+
+**Dépend de :** — · **Références :** [D041](../journal/decisions/D041-production-par-ensoleillement.md), [UML, section 7](02-uml.md), [D038](../journal/decisions/D038-rotation-des-panneaux.md)
 
 ## 11. Ajouts suite au changement de broker
 

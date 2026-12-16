@@ -169,8 +169,8 @@ Un seul ESP32 simulé :
 
 | Composant Wokwi | Ce qu'il représente | Usage |
 |---|---|---|
-| Photorésistance (LDR) | Ensoleillement | Production attendue |
-| Potentiomètre | Puissance produite | Production réelle |
+| Photorésistance (LDR) | Ensoleillement | Production attendue, et production réelle du site (D041) |
+| Potentiomètre | Pertes du site (encrassement, ombrage) | Baisse de rendement, alerte de production faible |
 | DS18B20 | Température des panneaux | Alerte de surchauffe |
 | Relais 1 | Charge de la batterie | Pilotage |
 | Relais 2 | Injection sur le réseau | Pilotage |

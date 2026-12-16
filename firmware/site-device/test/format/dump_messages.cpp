@@ -1,6 +1,7 @@
 // Programme de poste (pas pour l'ESP32) : produit, avec la même logique que le firmware
 // (include/readings.h et include/messages.h), des messages représentatifs, un par ligne :
 //   <genre> <ldrBrut> <potBrut> <panne> <epoch> <json>
+// (le potentiomètre donne les pertes du site, la photorésistance l'ensoleillement qui fixe la production)
 // Le test tools/simulator/tests/firmware-format.test.ts le compile, l'exécute et valide chaque
 // ligne avec les schémas Zod de @solar/contracts.
 #include <cstdint>
@@ -24,7 +25,7 @@ int main() {
     SiteMeasurementData data = {};
     data.epochSeconds = epoch;
     data.irradiance = irradianceFromRaw(ldrRaw[i]);
-    data.production = productionFromRaw(pot, fault);
+    data.production = productionFrom(data.irradiance, lossPercentFromRaw(pot), fault);
     data.temperature = 20.0f + 5.0f * static_cast<float>(i);
     data.batteryLevel = 50.0f;
     data.batteryPower = 0.0f;

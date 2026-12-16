@@ -43,9 +43,17 @@ inline float servoPulseUs(int panelAngle) {
   return SERVO_MIN_PULSE_US + servoDegrees / 180.0f * (SERVO_MAX_PULSE_US - SERVO_MIN_PULSE_US);
 }
 
-// Potentiomètre : 0 à la puissance crête du site de démonstration ; la panne divise la production.
-inline float productionFromRaw(int raw, bool simulatedFault) {
+// Potentiomètre : pertes du site (encrassement, ombrage), de 0 % (aucune perte) à DEMO_SITE_MAX_LOSS_PCT.
+inline float lossPercentFromRaw(int raw) {
   const float ratio = clampFloat(static_cast<float>(raw), 0.0f, ADC_MAX_RAW) / ADC_MAX_RAW;
-  const float watts = ratio * static_cast<float>(DEMO_SITE_PEAK_POWER_W);
-  return simulatedFault ? watts / FAULT_PRODUCTION_DIVISOR : watts;
+  return ratio * static_cast<float>(DEMO_SITE_MAX_LOSS_PCT);
+}
+
+// Production du site (W) : l'ensoleillement la fixe (DEMO_SITE_PRODUCTION_FACTOR W par W/m², soit la
+// puissance crête à 1 000 W/m²), réduite des pertes, bornée de 0 à la puissance crête ; la panne simulée
+// la divise ensuite (D041).
+inline float productionFrom(float irradiance, float lossPercent, bool simulatedFault) {
+  const float watts = irradiance * DEMO_SITE_PRODUCTION_FACTOR * (1.0f - lossPercent / 100.0f);
+  const float bounded = clampFloat(watts, 0.0f, static_cast<float>(DEMO_SITE_PEAK_POWER_W));
+  return simulatedFault ? bounded / FAULT_PRODUCTION_DIVISOR : bounded;
 }

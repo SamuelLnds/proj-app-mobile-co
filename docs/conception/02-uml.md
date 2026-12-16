@@ -721,6 +721,15 @@ Un panneau **non positionné** (sans latitude ni longitude) a l'un de ces statut
 
 Exécuté par l'ESP32 **chaque seconde**. Le temps de la batterie est accéléré d'un facteur 60 (1 s réelle = 1 min simulée) pour que la démo soit visible : passer de 20 % à 95 % de charge prend environ 2 à 3 minutes réelles.
 
+**Production du site `P`** (D041) : la lumière fixe la production, le potentiomètre de l'ESP32 représente les pertes du site (encrassement, ombrage), la panne simulée la divise.
+
+```
+P = clamp(peak_power_w × irradiance_w_m2 / 1000 × (1 − loss), 0, peak_power_w)    puis P ÷ 5 si panne simulée
+loss = position du potentiomètre × 80 %      (0 % = aucune perte ; le simulateur en mode objet : 0 par défaut)
+```
+
+Avec `peak_power_w` = 4 000 W, 1 000 W/m² donnent 4 000 W sans perte, et au plus 80 % de pertes laissent 800 W. Les 20 panneaux simulés produisent chacun `P / 20` (à ± 5 %) : leur somme suit le site. L'alerte `low_production` (section 6) s'ouvre dès que les pertes dépassent 30 %.
+
 Notations : `P` production (W), `level` niveau de batterie (%), `share` part vers la batterie (%), `Pbat` puissance vers la batterie (W), `Pgrid` puissance vers le réseau (W), `Pmax` puissance de charge maximale (W).
 
 ```mermaid

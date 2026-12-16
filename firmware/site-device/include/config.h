@@ -25,6 +25,8 @@ constexpr int DEMO_SITE_PEAK_POWER_W = 4000;
 constexpr int DEMO_SITE_BATTERY_CAPACITY_WH = 10000;
 constexpr int DEMO_SITE_MAX_CHARGE_POWER_W = 3000;
 constexpr float DEMO_SITE_PRODUCTION_FACTOR = 4.0f;
+// Pertes maximales (%) du site, potentiomètre au maximum (D041).
+constexpr int DEMO_SITE_MAX_LOSS_PCT = 80;
 // Période de suivi d'une demande d'enrôlement (s), D027.
 constexpr int ENROLLMENT_POLL_PERIOD_S = 3;
 // Suiveur des panneaux (bonus #59, D038) : bornes et position de sécurité (°), pas par tick (°), écart qui
