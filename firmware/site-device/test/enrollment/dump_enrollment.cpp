@@ -4,6 +4,8 @@
 //   parse                             lit une réponse JSON de l'API sur l'entrée standard et affiche
 //                                     status, puis certificate (entre deux marqueurs) et sa date
 //   iso <date>                        date ISO 8601 UTC en secondes depuis 1970
+//   retry <code HTTP> <0|1>           « retry » ou « no-retry » : nouvelle tentative sur une connexion neuve ?
+//                                     (deuxième argument : la connexion était-elle déjà ouverte)
 // Le test tools/simulator/tests/firmware-enrollment.test.ts compare ces sorties au simulateur et aux
 // schémas de @solar/contracts.
 #include <cstdio>
@@ -74,6 +76,10 @@ int main(int argc, char **argv) {
 
   if (std::strcmp(mode, "iso") == 0 && argc == 3) {
     std::printf("%lld\n", static_cast<long long>(parseIsoUtc(argv[2])));
+    return 0;
+  }
+  if (std::strcmp(mode, "retry") == 0 && argc == 4) {
+    std::printf("%s\n", shouldRetryOnFreshConnection(std::atoi(argv[2]), std::atoi(argv[3]) != 0) ? "retry" : "no-retry");
     return 0;
   }
   return 2;

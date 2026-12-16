@@ -466,6 +466,7 @@ sequenceDiagram
   D->>D: Heure NTP, puis clé P-256 en mémoire et demande de certificat (CSR)
   D->>D: Moniteur série : nom device-site01 et empreinte de la clé publique
   D->>API: HTTPS POST, nom demandé et CSR (aucune clé privée)
+  Note over D,API: Une seule connexion HTTPS, ouverte au POST et réutilisée par tout le suivi (une seule poignée de main TLS, D040)
   API->>DB: Demande « en attente », empreinte, expiration dans 30 min
   API-->>D: 202 pending et empreinte
   loop Toutes les 3 s tant que la demande est en attente
@@ -484,6 +485,7 @@ sequenceDiagram
   D->>API: HTTPS GET, suivi par l'empreinte
   API-->>D: approved, certificat signé et expiration
   D->>D: Nom commun et clé publique du certificat identiques aux siens ?
+  Note over D,API: Connexion HTTPS fermée dès le certificat vérifié (MQTT prend le relais)
 
   D->>B: Connexion TLS mutuelle sur 8883 avec son certificat
   B->>B: Signé par l'autorité des objets, non expiré, absent de la liste de révocation ?
@@ -504,7 +506,9 @@ sequenceDiagram
   D->>D: Nouvelle clé et nouvelle demande (début de la séquence)
 ```
 
-**Détection côté objet.** Le contrôle du certificat auprès de l'API n'est pas une barrière de sécurité : la révocation est appliquée par le broker (ACL et liste de révocation), qui refuse aussitôt les publications et toute nouvelle connexion. Il sert seulement à ce que l'objet apprenne qu'il est révoqué ou remplacé pour relancer un enrôlement. Il est déclenché **sur événement** : après `MQTT_FAILURES_BEFORE_CHECK` (3) refus de connexion du broker. Un contrôle périodique de **secours**, toutes les heures (`CERTIFICATE_CHECK_PERIOD_MS`), couvre le cas d'un objet révoqué resté connecté ; l'expiration, elle, est vérifiée localement, sans réseau. Chaque contrôle ouvre une connexion TLS que l'ESP32 émulé par Wokwi met plus de 30 s à calculer et qui bloque sa boucle, d'où ce choix ([D039](../journal/decisions/D039-controle-du-certificat-sur-evenement.md)). Un objet révoqué encore connecté peut donc mettre jusqu'à une heure à s'en apercevoir, sans conséquence : il n'a déjà plus aucun droit et chaque reconnexion est refusée, ce qui déclenche le contrôle. Au démarrage, aucun contrôle n'est utile : le certificat vient d'être délivré par l'enrôlement et la clé n'est jamais conservée.
+**Connexion conservée.** Une poignée de main TLS coûte plus de 30 s de calcul à l'ESP32 émulé par Wokwi. L'objet ouvre donc une seule connexion HTTPS vers l'API, utilisée par la demande et par toutes les interrogations de suivi, et la ferme dès qu'il a reçu et vérifié son certificat : il ne garde pas une seconde session TLS ouverte à côté de MQTT. Si Caddy a fermé la connexion entre deux requêtes (inactivité de 5 minutes par défaut), l'objet en rouvre une et rejoue la requête une seule fois. Caddy sert en outre un certificat RSA 2048, que l'ESP32 vérifie bien plus vite qu'une chaîne ECDSA ([D040](../journal/decisions/D040-connexion-https-conservee-et-certificat-rsa.md)).
+
+**Détection côté objet.** Le contrôle du certificat auprès de l'API n'est pas une barrière de sécurité : la révocation est appliquée par le broker (ACL et liste de révocation), qui refuse aussitôt les publications et toute nouvelle connexion. Il sert seulement à ce que l'objet apprenne qu'il est révoqué ou remplacé pour relancer un enrôlement. Il est déclenché **sur événement** : après `MQTT_FAILURES_BEFORE_CHECK` (3) refus de connexion du broker. Un contrôle périodique de **secours**, toutes les heures (`CERTIFICATE_CHECK_PERIOD_MS`), couvre le cas d'un objet révoqué resté connecté ; l'expiration, elle, est vérifiée localement, sans réseau. Chaque contrôle ouvre une connexion TLS que l'ESP32 émulé par Wokwi met plus de 30 s à calculer et qui bloque sa boucle, d'où ce choix ([D039](../journal/decisions/D039-controle-du-certificat-sur-evenement.md)) ; le contrôle referme sa connexion aussitôt, pour ne pas garder une seconde session TLS à côté de MQTT. Un objet révoqué encore connecté peut donc mettre jusqu'à une heure à s'en apercevoir, sans conséquence : il n'a déjà plus aucun droit et chaque reconnexion est refusée, ce qui déclenche le contrôle. Au démarrage, aucun contrôle n'est utile : le certificat vient d'être délivré par l'enrôlement et la clé n'est jamais conservée.
 
 La demande ne contient que des données publiques (nom, clé publique) et le certificat renvoyé l'est aussi : sans la clé privée, restée sur l'objet, il est inutilisable. Le nom ne prouve rien ; c'est la comparaison de l'**empreinte** par l'exploitant qui empêche un tiers d'obtenir un certificat à la place de l'objet. Une demande non traitée expire après 30 min, et deux demandes en attente pour le même nom ne coexistent pas : une nouvelle demande d'une autre clé est refusée (`409 ENROLLMENT_PENDING`) tant que l'exploitant n'a pas refusé la première ou qu'elle n'a pas expiré ; la même demande renvoyée (même empreinte) reçoit la réponse de la première ([D035](../journal/decisions/D035-signature-des-certificats-par-l-api.md)).
 

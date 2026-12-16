@@ -329,7 +329,7 @@ Comportement des panneaux : toutes les 10 s, pour chacun des 20 panneaux, publie
 | Bibliothèque | Rôle |
 |---|---|
 | `WiFi`, `WiFiClientSecure` (fournies) | Réseau et TLS |
-| `HTTPClient`, mbedTLS (fournis) | Enrôlement : clé P-256, demande de certificat, vérification du certificat reçu, appels à l'API (#83). Le contrôle du certificat auprès de l'API se fait sur événement (3 refus de connexion du broker) et, en secours, toutes les heures (`CERTIFICATE_CHECK_PERIOD_MS`) : chaque appel HTTPS bloque l'ESP32 émulé plus de 30 s ([D039](../journal/decisions/D039-controle-du-certificat-sur-evenement.md), #143) |
+| `HTTPClient`, mbedTLS (fournis) | Enrôlement : clé P-256, demande de certificat, vérification du certificat reçu, appels à l'API (#83). Le contrôle du certificat auprès de l'API se fait sur événement (3 refus de connexion du broker) et, en secours, toutes les heures (`CERTIFICATE_CHECK_PERIOD_MS`) : chaque poignée de main TLS bloque l'ESP32 émulé plus de 30 s ([D039](../journal/decisions/D039-controle-du-certificat-sur-evenement.md), #143). L'enrôlement garde donc **une seule connexion HTTPS** pour la demande et le suivi (`HTTPClient` et `WiFiClientSecure` au niveau du module, `setReuse(true)`), la libère au passage en `Ready` et ne la garde jamais pendant un contrôle de secours ; Caddy sert un certificat RSA 2048 ([D040](../journal/decisions/D040-connexion-https-conservee-et-certificat-rsa.md), #150) |
 | `PubSubClient` | MQTT |
 | `OneWire`, `DallasTemperature` | Sonde DS18B20 |
 
