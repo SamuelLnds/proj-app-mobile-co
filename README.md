@@ -348,15 +348,15 @@ Contrôle : le moniteur série affiche `Parc solaire - objet du site SITE01, fir
 
 ### 5.3 Utiliser le simulateur
 
-| Composant dans Wokwi | Effet                                                                                                       |
-| -------------------- | ----------------------------------------------------------------------------------------------------------- |
-| Photorésistance      | Ensoleillement (irradiance) : monter le curseur de lux pour simuler du soleil (500 lux par défaut ≈ 4 W/m²) |
-| Potentiomètre        | Facteur de production, de 0 à 4 000 W                                                                       |
-| Deux relais          | Relais 1 : charge de la batterie ; relais 2 : injection sur le réseau                                       |
-| Barre de 10 LED      | Niveau de la batterie, une LED par tranche de 10 %                                                          |
-| Bouton               | Panne simulée : la production est divisée par 5 (second appui : rétablie)                                   |
+| Composant dans Wokwi | Effet                                                                                                                                 |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Photorésistance      | Ensoleillement (irradiance), qui pilote la production : monter le curseur de lux pour simuler du soleil (500 lux par défaut ≈ 4 W/m²) |
+| Potentiomètre        | Pertes du site (encrassement, ombrage), de 0 % à 80 % ; 0 % = aucune perte                                                            |
+| Deux relais          | Relais 1 : charge de la batterie ; relais 2 : injection sur le réseau                                                                 |
+| Barre de 10 LED      | Niveau de la batterie, une LED par tranche de 10 %                                                                                    |
+| Bouton               | Panne simulée : la production est divisée par 5 (second appui : rétablie)                                                             |
 
-Le moniteur série affiche une ligne lisible `Capteurs : lumière … | potentiomètre … -> production …`. La batterie démarre à **50 %** à chaque lancement.
+Le moniteur série affiche une ligne lisible `Capteurs : lumière … | pertes (potentiomètre) … -> production …`. La production suit la lumière (1 000 W/m² donnent 4 000 W, avant pertes) et les 20 panneaux simulés suivent la production du site ([D041](docs/journal/decisions/D041-production-par-ensoleillement.md)). La batterie démarre à **50 %** à chaque lancement.
 
 Le scénario de pilotage complet (étapes 0 à 8, refus, reconnexion) est dans [`firmware/site-device/README.md`](firmware/site-device/README.md).
 

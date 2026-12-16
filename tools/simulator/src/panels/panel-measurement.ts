@@ -1,11 +1,7 @@
 // Calcul des mesures des panneaux : fonctions pures, sans entrée-sortie ni horloge ni aléa système.
 // L'aléa et l'heure sont fournis par l'appelant, ce qui rend le calcul testable.
-import {
-  DEFAULT_PANEL_RATED_POWER_W,
-  MESSAGE_VERSION,
-  type PanelMeasurement,
-} from "@solar/contracts";
-import { PEAK_IRRADIANCE_W_M2, temperatureFor } from "../device/sun";
+import { MESSAGE_VERSION, type PanelMeasurement } from "@solar/contracts";
+import { temperatureFor } from "../device/sun";
 
 /** Nombre de panneaux du seed (codes P01 à P20), voir `infra/seed/demo-site.json` et D020. */
 export const SEED_PANEL_COUNT = 20;
@@ -30,8 +26,10 @@ function round1(value: number): number {
 }
 
 export type PanelMeasurementInput = {
-  /** Ensoleillement courant du site (W/m²). */
+  /** Ensoleillement de la dernière mesure du site (W/m²) : sert à la température. */
   irradiance: number;
+  /** Production de la dernière mesure du site (W) : pertes et panne simulée du site comprises. */
+  siteProduction: number;
   /** Panneau listé dans `FAULTY_PANELS` : production divisée par `FAULTY_PANEL_DIVISOR`. */
   faulty: boolean;
   /** Nombre aléatoire dans [0, 1[, converti en variation de ± `PRODUCTION_NOISE_RATIO`. */
@@ -40,12 +38,15 @@ export type PanelMeasurementInput = {
 };
 
 /**
- * Mesure d'un panneau : production proportionnelle à l'ensoleillement (puissance nominale
- * `DEFAULT_PANEL_RATED_POWER_W`, soit celle des panneaux du seed), avec une variation de ± 5 %.
+ * Mesure d'un panneau : sa part de la production du site (production du site divisée par le nombre de
+ * panneaux du seed), avec une variation de ± 5 %. La somme des panneaux suit ainsi le site, pertes du
+ * potentiomètre et panne simulée comprises (D041) ; seul un panneau de `FAULTY_PANELS` s'écarte, en
+ * produisant moins que sa part. Les panneaux de `EXTRA_PANELS` produisent la même part : la somme dépasse
+ * alors un peu le site.
  */
 export function buildPanelMeasurement(input: PanelMeasurementInput): PanelMeasurement {
   const noise = 1 + (input.random * 2 - 1) * PRODUCTION_NOISE_RATIO;
-  const expected = (input.irradiance * DEFAULT_PANEL_RATED_POWER_W) / PEAK_IRRADIANCE_W_M2;
+  const expected = input.siteProduction / SEED_PANEL_COUNT;
   const production = (expected * noise) / (input.faulty ? FAULTY_PANEL_DIVISOR : 1);
   return {
     v: MESSAGE_VERSION,

@@ -13,7 +13,11 @@ bool simulatedFault();
 // Ensoleillement (W/m²) d'après la photorésistance.
 float readIrradiance();
 
-// Production (W) d'après le potentiomètre, divisée par 5 quand la panne est active.
+// Pertes du site (%) d'après le potentiomètre : 0 à DEMO_SITE_MAX_LOSS_PCT.
+float readLossPercent();
+
+// Production (W) : ensoleillement × facteur du site × (1 − pertes), bornée à la crête, divisée par 5
+// quand la panne est active.
 float readProduction();
 
 // Température (°C) du DS18B20 ; false si la sonde ne répond pas.

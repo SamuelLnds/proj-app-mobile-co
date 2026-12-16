@@ -96,3 +96,8 @@ export const DEMO_SITE_BATTERY_CAPACITY_WH = 10000;
 export const DEMO_SITE_MAX_CHARGE_POWER_W = 3000;
 /** Production attendue (W) par W/m² d'ensoleillement du site de démonstration. */
 export const DEMO_SITE_PRODUCTION_FACTOR = 4.0;
+/**
+ * Pertes maximales du site de démonstration (%), atteintes avec le potentiomètre au maximum (D041) :
+ * encrassement ou ombrage. Le site garde 20 % de sa production, jamais nulle à cause des seules pertes.
+ */
+export const DEMO_SITE_MAX_LOSS_PCT = 80;

@@ -71,6 +71,8 @@ Zoom sur le pilotage : l'exploitant confirme la consigne, l'API la vérifie et l
 
 **Production attendue.** On compare toujours la production réelle à ce que le soleil devrait donner. Pour le site, c'est l'ensoleillement multiplié par 4. Avec 600 W/m², on attend donc 2 400 W. Pour un panneau de 200 W, on attend 600 × 200 / 1 000, soit 120 W.
 
+**Production simulée.** Dans la démonstration, la lumière pilote toute la production : 1 000 W/m² donnent les 4 000 W de crête du site, et les 20 panneaux produisent chacun leur part (un vingtième). Le potentiomètre de Wokwi représente les pertes du site (encrassement, ombrage), de 0 % à 80 % : la production réelle passe sous l'attendue, ce qui peut ouvrir l'alerte de production basse ([D041](journal/decisions/D041-production-par-ensoleillement.md)).
+
 **Alertes.** Si la production reste sous 70 % de l'attendu pendant une minute, une alerte « production basse » s'ouvre. Elle se ferme quand la production remonte à 80 %. Cet écart entre le seuil d'ouverture et celui de fermeture évite qu'une alerte clignote autour d'une valeur. Le même principe s'applique à la surchauffe, à la batterie faible ou pleine, à l'objet hors ligne et aux consignes sans réponse.
 
 **Objet hors ligne.** Si la connexion de l'objet tombe, le broker prévient l'API tout seul grâce au « Last Will » de MQTT. Si l'objet se tait sans se déconnecter, l'API le déclare hors ligne après 60 secondes sans message. Tant qu'il est hors ligne, on ne peut pas lui envoyer de consigne.

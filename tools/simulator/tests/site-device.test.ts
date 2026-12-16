@@ -21,6 +21,16 @@ function setpoint(overrides: Partial<Setpoint> = {}): Setpoint {
 }
 
 describe("SiteDevice", () => {
+  it("la production suit l'ensoleillement, réduite des pertes éventuelles", () => {
+    const lossless = new SiteDevice();
+    const lossy = new SiteDevice(50, 0.5);
+    const a = lossless.measurement(NOW);
+    const b = lossy.measurement(NOW);
+    expect(a.irradiance).toBeGreaterThan(0);
+    expect(a.production).toBeCloseTo(a.irradiance * 4, 0);
+    expect(b.production).toBeCloseTo(a.production / 2, 0);
+  });
+
   it("publie des mesures conformes au schéma SiteMeasurement", () => {
     const device = new SiteDevice();
     for (let i = 0; i < 1500; i += 1) {

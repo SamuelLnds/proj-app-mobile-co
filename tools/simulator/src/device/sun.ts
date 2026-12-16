@@ -1,6 +1,10 @@
 // Courbe de journée accélérée : ensoleillement et température en fonction de l'heure simulée.
 // Fonctions pures, sans horloge ni aléa.
-import { BATTERY_TIME_FACTOR, DEMO_SITE_PRODUCTION_FACTOR } from "@solar/contracts";
+import {
+  BATTERY_TIME_FACTOR,
+  DEMO_SITE_PEAK_POWER_W,
+  DEMO_SITE_PRODUCTION_FACTOR,
+} from "@solar/contracts";
 
 /** Heure simulée de départ (h) : le soleil est déjà levé au lancement de la démo. */
 export const START_HOUR = 9;
@@ -28,9 +32,15 @@ export function irradianceAt(hour: number): number {
   return PEAK_IRRADIANCE_W_M2 * Math.sin(Math.PI * ratio);
 }
 
-/** Production du site (W), proportionnelle à l'ensoleillement (paramètre du site de démonstration). */
-export function productionFor(irradiance: number): number {
-  return irradiance * DEMO_SITE_PRODUCTION_FACTOR;
+/**
+ * Production du site (W) : proportionnelle à l'ensoleillement (paramètre du site de démonstration),
+ * réduite des pertes (`lossRatio`, de 0 à 1 : encrassement, ombrage), bornée de 0 à la puissance crête.
+ * Même formule que le firmware (`productionFrom` dans `include/readings.h`), où le potentiomètre donne
+ * les pertes ; sans potentiomètre, les pertes valent 0 (D041).
+ */
+export function productionFor(irradiance: number, lossRatio: number = 0): number {
+  const watts = irradiance * DEMO_SITE_PRODUCTION_FACTOR * (1 - lossRatio);
+  return Math.min(Math.max(watts, 0), DEMO_SITE_PEAK_POWER_W);
 }
 
 /** Température (°C) : ambiante la nuit, plus élevée avec l'ensoleillement. */

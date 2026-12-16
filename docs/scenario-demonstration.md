@@ -12,7 +12,7 @@ Le scénario suppose la pile hébergée sur le VPS (#54) et l'APK installé sur 
 | Objet | ESP32 lancé dans Wokwi, enrôlé, certificat valable pendant l'oral (durée « 24 h » ou « 1 semaine » à l'acceptation) | Écran **Objets** : « Certificat actif » ; Supervision : objet « En ligne » |
 | Simulateur des panneaux | En route, `FAULTY_PANELS=P07` (une alerte de production basse pendant la démo), `SIMULATE_DEVICE=false` (l'objet est l'ESP32) | Écran **Carte** : 20 panneaux, P07 en alerte |
 | Téléphone | APK installé, connecté en **exploitant**, notifications autorisées, son activé | Écran Supervision à jour (ancienneté de quelques secondes) |
-| Wokwi | Curseur de la photorésistance d'ensoleillement haut (soleil), potentiomètre à mi-course, photorésistances du suiveur réglées (est plus éclairé que l'ouest) | Moniteur série : `Mesure : {…}` toutes les 5 s |
+| Wokwi | Curseur de la photorésistance d'ensoleillement haut (soleil), potentiomètre (pertes) à 0 %, photorésistances du suiveur réglées (est plus éclairé que l'ouest) | Moniteur série : `Mesure : {…}` toutes les 5 s |
 | Partage d'écran | Téléphone (recopie d'écran) et Wokwi côte à côte | |
 | Plan de secours | APK de démonstration (source `mock`) installé sur un second téléphone ou prêt à l'être | § 5 |
 
@@ -22,7 +22,7 @@ Remettre l'objet dans un état connu juste avant : consigne **automatique** depu
 
 | # | Geste du module | Action | Ce qu'on montre |
 |---|---|---|---|
-| 1 | Lire une grandeur en temps réel | Dans Wokwi, monter le curseur d'ensoleillement, puis tourner le potentiomètre | Le moniteur série affiche les capteurs et le JSON publié sur `solar/SITE01/measurements` toutes les 5 s |
+| 1 | Lire une grandeur en temps réel | Dans Wokwi, monter le curseur d'ensoleillement (la production suit), puis tourner le potentiomètre (pertes : la production baisse) | Le moniteur série affiche les capteurs et le JSON publié sur `solar/SITE01/measurements` toutes les 5 s |
 | 2 | L'afficher | App, écran **Supervision** | Production, ensoleillement, température, jauge de batterie et répartition batterie / réseau suivent Wokwi en quelques secondes (flux d'événements, bonus #60) ; courbe de production lisible au toucher |
 | 3 | Communication descendante : consigne appliquée | Écran **Pilotage** : mode manuel, 70 % vers la batterie, « Appliquer », confirmer | Dans Wokwi : relais de charge fermé, barre de LED qui monte. Dans l'app : « En attente », puis « Consigne appliquée » avec 70 % vers la batterie. Historique des consignes avec l'auteur |
 | 4 | Communication bidirectionnelle : consigne refusée | Laisser la batterie monter jusqu'à 95 % (temps accéléré), ou envoyer la consigne une fois la batterie pleine | L'objet refuse la charge : état « Refusée : batterie pleine », toute la production part vers le réseau, relais de charge ouvert. Le refus vient de l'objet, pas de l'app |
