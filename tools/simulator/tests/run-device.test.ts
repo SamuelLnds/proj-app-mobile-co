@@ -4,6 +4,7 @@ import {
   DeviceStatusSchema,
   SITE_MEASUREMENT_PERIOD_S,
   SiteMeasurementSchema,
+  TrackerStateSchema,
 } from "@solar/contracts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Config } from "../src/config";
@@ -40,6 +41,10 @@ function baseConfig(simulateDevice: boolean): Config {
     SIMULATE_DEVICE: simulateDevice,
     FAULTY_PANELS: [],
     EXTRA_PANELS: [],
+    DEVICE_NAME: "device-site01",
+    API_URL: "http://127.0.0.1:3000/v1",
+    DEVICE_MQTT_URL: "mqtts://localhost:8883",
+    BROKER_CA_PATH: "ca.crt",
   };
 }
 
@@ -61,7 +66,7 @@ describe("startDeviceMode", () => {
     vi.restoreAllMocks();
   });
 
-  it("à la connexion : publie online (retained, QoS 1), s'abonne aux consignes et publie l'état", () => {
+  it("à la connexion : publie online (retained, QoS 1), s'abonne aux consignes et aux commandes, publie les états", () => {
     const { client, emitter, published, subscriptions } = fakeClient();
     const stop = startDeviceMode(client, "SITE01");
     emitter.emit("connect");
@@ -69,10 +74,68 @@ describe("startDeviceMode", () => {
     const status = published.find((m) => m.topic === "solar/SITE01/status");
     expect(status?.options).toMatchObject({ qos: 1, retain: true });
     expect(DeviceStatusSchema.parse(JSON.parse(status!.payload)).status).toBe("online");
-    expect(subscriptions).toEqual(["solar/SITE01/setpoint"]);
+    expect(subscriptions).toEqual(["solar/SITE01/setpoint", "solar/SITE01/tracker/command"]);
     const state = published.find((m) => m.topic === "solar/SITE01/state");
     expect(state?.options).toMatchObject({ qos: 1, retain: true });
     expect(ControlStateSchema.safeParse(JSON.parse(state!.payload)).success).toBe(true);
+    const tracker = published.find((m) => m.topic === "solar/SITE01/tracker/state");
+    expect(tracker?.options).toMatchObject({ qos: 1, retain: true });
+    expect(TrackerStateSchema.parse(JSON.parse(tracker!.payload))).toMatchObject({
+      commandId: null,
+      mode: "tracking",
+    });
+    stop();
+  });
+
+  it("applique la position de sécurité et la confirme aussitôt (bonus #59)", () => {
+    const { client, emitter, published } = fakeClient();
+    const stop = startDeviceMode(client, "SITE01");
+    // Le suiveur s'oriente d'abord vers le soleil du matin (à l'est).
+    vi.advanceTimersByTime(20_000);
+    const before = published.filter((m) => m.topic === "solar/SITE01/tracker/state");
+    expect(before.length).toBeGreaterThan(0);
+    expect(TrackerStateSchema.parse(JSON.parse(before.at(-1)!.payload)).angle).toBeLessThan(0);
+
+    published.length = 0;
+    const command = {
+      v: 1,
+      id: VALID_SETPOINT.id,
+      mode: "stow",
+      issuedAt: VALID_SETPOINT.issuedAt,
+    };
+    emitter.emit("message", "solar/SITE01/tracker/command", Buffer.from(JSON.stringify(command)));
+    expect(published).toHaveLength(1);
+    expect(published[0]?.options).toMatchObject({ qos: 1, retain: true });
+    expect(TrackerStateSchema.parse(JSON.parse(published[0]!.payload))).toMatchObject({
+      commandId: command.id,
+      mode: "stow",
+      angle: 0,
+    });
+    // À plat, il ne bouge plus.
+    vi.advanceTimersByTime(30_000);
+    expect(published.filter((m) => m.topic === "solar/SITE01/tracker/state")).toHaveLength(1);
+    stop();
+  });
+
+  it("ignore avec un avertissement une commande d'orientation invalide", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { client, emitter, published } = fakeClient();
+    const stop = startDeviceMode(client, "SITE01");
+    emitter.emit("message", "solar/SITE01/tracker/command", Buffer.from("{"));
+    emitter.emit(
+      "message",
+      "solar/SITE01/tracker/command",
+      Buffer.from(
+        JSON.stringify({
+          v: 1,
+          id: VALID_SETPOINT.id,
+          mode: "flat",
+          issuedAt: VALID_SETPOINT.issuedAt,
+        }),
+      ),
+    );
+    expect(published).toHaveLength(0);
+    expect(warn).toHaveBeenCalledTimes(2);
     stop();
   });
 
@@ -132,18 +195,13 @@ describe("startDeviceMode", () => {
   });
 });
 
-describe("buildConnectOptions", () => {
-  it("avec SIMULATE_DEVICE : Last Will offline sur le topic status (retained, QoS 1)", () => {
-    const will = buildConnectOptions(baseConfig(true)).will;
-    expect(will).toBeDefined();
-    expect(will?.topic).toBe("solar/SITE01/status");
-    expect(JSON.parse(String(will?.payload))).toEqual({ v: 1, status: "offline" });
-    expect(will?.qos).toBe(1);
-    expect(will?.retain).toBe(true);
-  });
-
-  it("sans SIMULATE_DEVICE : aucun Last Will", () => {
-    expect(buildConnectOptions(baseConfig(false)).will).toBeUndefined();
+describe("buildConnectOptions (connexion des panneaux)", () => {
+  it("utilise l'identifiant du simulateur et ne porte jamais le Last Will de l'objet", () => {
+    for (const simulateDevice of [true, false]) {
+      const options = buildConnectOptions(baseConfig(simulateDevice));
+      expect(options.username).toBe("simulator");
+      expect(options.will).toBeUndefined();
+    }
   });
 });
 
@@ -153,7 +211,9 @@ describe("startSimulator", () => {
 
   it("sans SIMULATE_DEVICE : le mode objet ne publie rien et n'écoute pas les consignes", () => {
     const { client, emitter, published, subscriptions } = fakeClient();
-    const stop = startSimulator(client, baseConfig(false));
+    const startDevice = vi.fn(() => () => undefined);
+    const stop = startSimulator(client, baseConfig(false), startDevice);
+    expect(startDevice).not.toHaveBeenCalled();
     emitter.emit("connect");
     emitter.emit("message", "solar/SITE01/setpoint", Buffer.from(JSON.stringify(VALID_SETPOINT)));
     vi.advanceTimersByTime(60_000);
@@ -164,11 +224,15 @@ describe("startSimulator", () => {
     stop();
   });
 
-  it("avec SIMULATE_DEVICE : le mode objet est démarré", () => {
+  it("avec SIMULATE_DEVICE : l'objet est démarré sur sa propre connexion, jamais sur celle des panneaux", () => {
     const { client, emitter, published } = fakeClient();
-    const stop = startSimulator(client, baseConfig(true));
+    const stopDevice = vi.fn();
+    const startDevice = vi.fn(() => stopDevice);
+    const stop = startSimulator(client, baseConfig(true), startDevice);
     emitter.emit("connect");
-    expect(published.some((m) => m.topic === "solar/SITE01/status")).toBe(true);
+    expect(startDevice).toHaveBeenCalledWith(baseConfig(true));
+    expect(published.some((m) => m.topic === "solar/SITE01/status")).toBe(false);
     stop();
+    expect(stopDevice).toHaveBeenCalled();
   });
 });

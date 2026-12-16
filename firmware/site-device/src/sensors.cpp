@@ -35,6 +35,10 @@ void begin() {
   analogReadResolution(12);
   analogSetAttenuation(ADC_11db);
 
+  // Servomoteur du suiveur : signal à 50 Hz par le périphérique LEDC (sans bibliothèque).
+  ledcSetup(SERVO_LEDC_CHANNEL, SERVO_PWM_FREQUENCY_HZ, SERVO_PWM_RESOLUTION_BITS);
+  ledcAttachPin(PIN_SERVO, SERVO_LEDC_CHANNEL);
+
   pinMode(PIN_FAULT_BUTTON, INPUT_PULLUP);
   pinMode(PIN_RELAY_BATTERY, OUTPUT);
   pinMode(PIN_RELAY_GRID, OUTPUT);
@@ -69,7 +73,20 @@ bool simulatedFault() { return faultActive; }
 
 float readIrradiance() { return irradianceFromRaw(readAveragedRaw(PIN_LDR)); }
 
-float readProduction() { return productionFromRaw(readAveragedRaw(PIN_POT), faultActive); }
+float readLossPercent() { return lossPercentFromRaw(readAveragedRaw(PIN_POT)); }
+
+float readProduction() { return productionFrom(readIrradiance(), readLossPercent(), faultActive); }
+
+void readTrackerLight(double &eastLux, double &westLux) {
+  eastLux = luxFromRaw(readAveragedRaw(PIN_LDR_EAST));
+  westLux = luxFromRaw(readAveragedRaw(PIN_LDR_WEST));
+}
+
+void setTrackerAngle(int panelAngle) {
+  const float dutyMax = static_cast<float>((1UL << SERVO_PWM_RESOLUTION_BITS) - 1);
+  const uint32_t duty = static_cast<uint32_t>(servoPulseUs(panelAngle) / SERVO_PERIOD_US * dutyMax + 0.5f);
+  ledcWrite(SERVO_LEDC_CHANNEL, duty);
+}
 
 bool readTemperature(float &celsius) {
   temperatureSensor.requestTemperatures();

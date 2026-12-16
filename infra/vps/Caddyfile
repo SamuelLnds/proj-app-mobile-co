@@ -1,0 +1,21 @@
+# Proxy HTTPS de l'API sur le VPS (#54, D028). Copié dans /etc/caddy/Caddyfile ; le domaine vient
+# de la variable SOLAR_DOMAIN (fichier d'environnement du service caddy, voir infra/README.md).
+{
+	# Le port 80 est fermé par le pare-feu : pas de redirection HTTP vers HTTPS.
+	auto_https disable_redirects
+}
+
+{$SOLAR_DOMAIN} {
+	tls {
+		# Certificat RSA : un ESP32 vérifie une chaîne RSA bien plus vite qu'une chaîne ECDSA (D040).
+		key_type rsa2048
+		issuer acme {
+			# Certificat Let's Encrypt obtenu par le défi TLS-ALPN sur 443, le seul port ouvert.
+			disable_http_challenge
+		}
+	}
+	# Le flux d'événements (SSE, D037) doit partir sans mise en mémoire tampon.
+	reverse_proxy 127.0.0.1:3000 {
+		flush_interval -1
+	}
+}

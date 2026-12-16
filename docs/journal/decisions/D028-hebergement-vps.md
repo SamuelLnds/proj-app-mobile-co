@@ -36,3 +36,11 @@ C'est la seule option qui donne une adresse publique stable au broker sans servi
 - Le nom de domaine du VPS est ajouté à `MQTT_TLS_HOSTS` ; le firmware embarque le certificat de l'autorité du projet (broker) et la racine publique de Let's Encrypt (API).
 - Issue #54 : déployer aussi le broker, configurer pare-feu et SSH, documenter la procédure. Issue #65 : le tunnel devient une solution temporaire.
 - Le fournisseur du VPS reste à choisir (cartographie, section 11).
+
+## Suivi (15 décembre)
+
+- Le VPS est fourni avec le sous-domaine `samuel-landais.angers.mds-project.fr` : c'est un conteneur LXC Debian 12, dans lequel Docker fonctionne.
+- L'API tourne sur la machine sous systemd, et non dans Docker Compose. Elle garde ainsi l'arborescence du développement : chemins de l'autorité des objets et rechargement du broker par `docker compose exec`, sans monter la socket Docker dans un conteneur. La base et le broker restent dans Docker Compose ; Caddy est installé sur la machine.
+- Le port 80 reste fermé : Caddy obtient son certificat par le défi TLS-ALPN sur 443.
+- Le 16 décembre, Caddy passe à un certificat **RSA 2048** (`key_type rsa2048`) : l'ESP32 émulé mettait de 34 à plus de 60 s à vérifier la chaîne ECDSA P-384 initiale. La chaîne est feuille RSA 2048, `YR1`, `Root YR`, vérifiée par les racines déjà embarquées (ISRG Root X1 et X2). Voir [D040](D040-connexion-https-conservee-et-certificat-rsa.md) et la procédure dans `infra/README.md`.
+- Le réseau de l'hébergeur ne laisse entrer que certains ports, dont 8081 mais pas 8883. Le broker est donc publié sur **8081** (l'écoute TLS mutuel reste 8883 dans le conteneur) : l'ESP32 joint directement le broker du VPS, sans tunnel. Ports ouverts sur Internet : 22 (SSH par clé), 443 (API) et 8081 (MQTT en TLS mutuel). La procédure est dans `infra/README.md`.

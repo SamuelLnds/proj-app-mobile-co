@@ -11,14 +11,26 @@ import {
   UserSchema,
 } from "./auth";
 import { AlertPageSchema, AlertsQuerySchema } from "./alerts";
+import {
+  AcceptEnrollmentRequestSchema,
+  EnrollmentPageSchema,
+  EnrollmentRequestSchema,
+  EnrollmentSchema,
+  EnrollmentsQuerySchema,
+  EnrollmentStatusResponseSchema,
+  FingerprintParamsSchema,
+} from "./enrollments";
+import { StreamEventSchema } from "./events";
 import { IdParamsSchema, MeasurementQuerySchema, PageQuerySchema } from "./common";
 import {
+  CreatePanelRequestSchema,
   PanelDetailSchema,
   PanelListSchema,
   PanelMeasurementSeriesSchema,
   UpdatePanelRequestSchema,
 } from "./panels";
 import { CreateSetpointRequestSchema, SetpointPageSchema, SetpointRecordSchema } from "./setpoints";
+import { CreateTrackerCommandRequestSchema, TrackerCommandRecordSchema } from "./tracker";
 import { SiteDetailSchema, SiteListSchema, SiteMeasurementSeriesSchema } from "./sites";
 
 /** Rôle minimal requis pour appeler une route. */
@@ -33,7 +45,7 @@ export interface RouteContract {
   query?: z.ZodType;
   body?: z.ZodType;
   /** Code HTTP de succès. */
-  status: 200 | 202 | 204;
+  status: 200 | 201 | 202 | 204;
   /** Schéma du corps de la réponse, `null` pour un 204. */
   response: z.ZodType | null;
 }
@@ -117,6 +129,15 @@ export const ROUTES = {
     status: 200,
     response: PanelDetailSchema,
   },
+  createPanel: {
+    method: "POST",
+    path: "/v1/sites/{id}/panels",
+    role: "operator",
+    params: IdParamsSchema,
+    body: CreatePanelRequestSchema,
+    status: 201,
+    response: PanelDetailSchema,
+  },
   updatePanel: {
     method: "PATCH",
     path: "/v1/panels/{id}",
@@ -161,6 +182,15 @@ export const ROUTES = {
     status: 200,
     response: SetpointPageSchema,
   },
+  createTrackerCommand: {
+    method: "POST",
+    path: "/v1/sites/{id}/tracker-commands",
+    role: "operator",
+    params: IdParamsSchema,
+    body: CreateTrackerCommandRequestSchema,
+    status: 202,
+    response: TrackerCommandRecordSchema,
+  },
   listAlerts: {
     method: "GET",
     path: "/v1/alerts",
@@ -168,6 +198,63 @@ export const ROUTES = {
     query: AlertsQuerySchema,
     status: 200,
     response: AlertPageSchema,
+  },
+  events: {
+    method: "GET",
+    path: "/v1/events",
+    role: "viewer",
+    status: 200,
+    // Flux text/event-stream : schéma des données de chaque événement `change`.
+    response: StreamEventSchema,
+  },
+  requestEnrollment: {
+    method: "POST",
+    path: "/v1/enrollments",
+    role: "none",
+    body: EnrollmentRequestSchema,
+    status: 202,
+    response: EnrollmentStatusResponseSchema,
+  },
+  getEnrollmentStatus: {
+    method: "GET",
+    path: "/v1/enrollments/{fingerprint}",
+    role: "none",
+    params: FingerprintParamsSchema,
+    status: 200,
+    response: EnrollmentStatusResponseSchema,
+  },
+  listEnrollments: {
+    method: "GET",
+    path: "/v1/enrollments",
+    role: "operator",
+    query: EnrollmentsQuerySchema,
+    status: 200,
+    response: EnrollmentPageSchema,
+  },
+  acceptEnrollment: {
+    method: "POST",
+    path: "/v1/enrollments/{id}/accept",
+    role: "operator",
+    params: IdParamsSchema,
+    body: AcceptEnrollmentRequestSchema,
+    status: 200,
+    response: EnrollmentSchema,
+  },
+  rejectEnrollment: {
+    method: "POST",
+    path: "/v1/enrollments/{id}/reject",
+    role: "operator",
+    params: IdParamsSchema,
+    status: 200,
+    response: EnrollmentSchema,
+  },
+  revokeEnrollment: {
+    method: "POST",
+    path: "/v1/enrollments/{id}/revoke",
+    role: "operator",
+    params: IdParamsSchema,
+    status: 200,
+    response: EnrollmentSchema,
   },
 } as const satisfies Record<string, RouteContract>;
 

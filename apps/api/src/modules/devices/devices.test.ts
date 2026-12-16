@@ -49,11 +49,14 @@ function setup(status: DeviceStatusValue, lastSeenAt: Date | null = null) {
   };
   const logger = { warn: vi.fn(), info: vi.fn() } as unknown as FastifyBaseLogger;
   const alerts = { deviceOffline: vi.fn(async () => {}), deviceOnline: vi.fn(async () => {}) };
+  // Connexion de l'API au broker, modifiable par les tests.
+  const broker = { connected: true };
   return {
-    service: createDevicesService(repository, logger, alerts),
+    service: createDevicesService(repository, logger, alerts, () => broker.connected),
     device,
     updates,
     alerts,
+    broker,
   };
 }
 
@@ -99,6 +102,57 @@ describe("suivi du statut de l'objet", () => {
     const { service, updates } = setup("unknown");
     await service.recordStatus("SITE99", { v: MESSAGE_VERSION, status: "online" }, at);
     expect(updates).toHaveLength(0);
+  });
+});
+
+describe("broker en panne et objet hors ligne (#145)", () => {
+  const seconds = (s: number) => new Date(at.getTime() + s * 1000);
+
+  it("broker déconnecté : aucun objet hors ligne ni alerte, même après plus de 60 s de silence", async () => {
+    const { service, device, alerts, broker } = setup("online", at);
+    broker.connected = false;
+    expect(await service.checkSilence(seconds(DEVICE_SILENCE_TIMEOUT_S + 1))).toHaveLength(0);
+    expect(await service.checkSilence(seconds(10 * DEVICE_SILENCE_TIMEOUT_S))).toHaveLength(0);
+    expect(device.status).toBe("online");
+    expect(alerts.deviceOffline).not.toHaveBeenCalled();
+  });
+
+  it("reconnexion : pas d'alerte immédiate, puis le délai normal s'applique de nouveau", async () => {
+    const { service, device, alerts, broker } = setup("online", at);
+    broker.connected = false;
+    await service.checkSilence(seconds(300));
+
+    // Le broker revient : l'objet est silencieux depuis 5 min, mais rien ne se passe encore.
+    broker.connected = true;
+    expect(await service.checkSilence(seconds(310))).toHaveLength(0);
+    expect(await service.checkSilence(seconds(310 + DEVICE_SILENCE_TIMEOUT_S - 1))).toHaveLength(0);
+    expect(device.status).toBe("online");
+    expect(alerts.deviceOffline).not.toHaveBeenCalled();
+
+    // 60 s après la reconnexion, un objet toujours muet passe hors ligne.
+    expect(await service.checkSilence(seconds(310 + DEVICE_SILENCE_TIMEOUT_S))).toHaveLength(1);
+    expect(device.status).toBe("offline");
+    expect(alerts.deviceOffline).toHaveBeenCalledExactlyOnceWith(SITE_ID);
+  });
+
+  it("reconnexion : un objet qui republie reste en ligne", async () => {
+    const { service, device, alerts, broker } = setup("online", at);
+    broker.connected = false;
+    await service.checkSilence(seconds(300));
+    broker.connected = true;
+    await service.checkSilence(seconds(310));
+    await service.recordActivity(SITE_ID, seconds(320));
+    expect(await service.checkSilence(seconds(310 + DEVICE_SILENCE_TIMEOUT_S + 5))).toHaveLength(0);
+    expect(device.status).toBe("online");
+    expect(alerts.deviceOffline).not.toHaveBeenCalled();
+  });
+
+  it("le Last Will reste traité pendant que le client est déconnecté", async () => {
+    const { service, device, alerts, broker } = setup("online", at);
+    broker.connected = false;
+    await service.recordStatus("SITE01", { v: MESSAGE_VERSION, status: "offline" }, at);
+    expect(device.status).toBe("offline");
+    expect(alerts.deviceOffline).toHaveBeenCalledOnce();
   });
 });
 

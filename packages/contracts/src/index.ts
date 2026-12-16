@@ -10,5 +10,8 @@ export * from "./api/auth";
 export * from "./api/sites";
 export * from "./api/panels";
 export * from "./api/setpoints";
+export * from "./api/tracker";
 export * from "./api/alerts";
+export * from "./api/enrollments";
+export * from "./api/events";
 export * from "./api/routes";

@@ -14,6 +14,9 @@
     "build": "pnpm -r --if-present build",
     "db:up": "docker compose -f infra/docker-compose.yml up -d db",
     "mqtt:setup": "node infra/mosquitto/setup.mjs",
+    "mqtt:reload": "node infra/mosquitto/reload.mjs",
+    "mqtt:check-devices": "node infra/mosquitto/check-devices.mjs",
+    "perf:report": "node infra/perf/report.mjs",
     "firmware:secrets": "node infra/mosquitto/firmware-secrets.mjs",
     "mqtt:up": "docker compose -f infra/docker-compose.yml up -d mqtt",
     "db:down": "docker compose -f infra/docker-compose.yml down",
@@ -25,12 +28,12 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "concurrently": "^10.0.6",
-    "eslint": "^10.14.0",
-    "eslint-config-prettier": "^10.1.8",
-    "globals": "^17.14.0",
-    "prettier": "^3.9.10",
+    "concurrently": "^10.0.7",
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.1.9",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.1",
     "typescript": "^6.0.3",
-    "typescript-eslint": "^8.72.1"
+    "typescript-eslint": "^8.74.0"
   }
 }

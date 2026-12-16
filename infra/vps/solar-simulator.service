@@ -1,0 +1,19 @@
+# Simulateur des 20 panneaux, pendant la démonstration seulement (#54). Il n'est pas livré (D015) :
+# il remplace les panneaux réels et doit joindre l'écoute 1883 du broker, fermée à Internet.
+# Démarrage à la main : systemctl start solar-simulator ; jamais activé au démarrage.
+[Unit]
+Description=Simulateur des panneaux (démonstration)
+After=network-online.target docker.service solar-api.service
+
+[Service]
+Type=simple
+User=solar
+Group=solar
+WorkingDirectory=/opt/solar/tools/simulator
+ExecStart=/opt/solar/tools/simulator/node_modules/.bin/tsx --env-file=.env src/index.ts
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true

@@ -57,6 +57,35 @@ describe("route inconnue", () => {
   });
 });
 
+describe("TRUST_PROXY", () => {
+  const ipOf = async (config: Parameters<typeof buildServer>[0]["config"]) => {
+    const app = buildServer({ config, checkDatabase: async () => true });
+    app.get("/ip", async (request) => request.ip);
+    const response = await app.inject({
+      method: "GET",
+      url: "/ip",
+      headers: { "x-forwarded-for": "203.0.113.7" },
+      remoteAddress: "10.0.0.1",
+    });
+    return response.body;
+  };
+
+  it("est faux par défaut : l'en-tête X-Forwarded-For est ignoré", async () => {
+    expect(loadConfig(validEnv).TRUST_PROXY).toBe(false);
+    expect(await ipOf(baseConfig)).toBe("10.0.0.1");
+  });
+
+  it("lit l'adresse du client dans X-Forwarded-For quand il vaut true", async () => {
+    expect(loadConfig({ ...validEnv, TRUST_PROXY: "true" }).TRUST_PROXY).toBe(true);
+    expect(await ipOf({ ...baseConfig, TRUST_PROXY: true })).toBe("203.0.113.7");
+  });
+
+  it("traite « false » et la chaîne vide comme faux", () => {
+    expect(loadConfig({ ...validEnv, TRUST_PROXY: "false" }).TRUST_PROXY).toBe(false);
+    expect(loadConfig({ ...validEnv, TRUST_PROXY: "" }).TRUST_PROXY).toBe(false);
+  });
+});
+
 describe("loadConfig", () => {
   it("accepte une configuration complète", () => {
     expect(loadConfig(validEnv).PORT).toBe(3000);

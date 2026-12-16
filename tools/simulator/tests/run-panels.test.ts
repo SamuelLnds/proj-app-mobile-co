@@ -1,7 +1,16 @@
 import { EventEmitter } from "node:events";
-import { PANEL_MEASUREMENT_PERIOD_S, PanelMeasurementSchema } from "@solar/contracts";
+import {
+  DEFAULT_PANEL_RATED_POWER_W,
+  DEMO_SITE_PEAK_POWER_W,
+  PANEL_MEASUREMENT_PERIOD_S,
+  PanelMeasurementSchema,
+} from "@solar/contracts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { buildPanelMeasurement, panelCodesToPublish } from "../src/panels/panel-measurement";
+import {
+  buildPanelMeasurement,
+  panelCodesToPublish,
+  SEED_PANEL_COUNT,
+} from "../src/panels/panel-measurement";
 import { startPanelsMode, type PanelsClient } from "../src/panels/run-panels";
 
 type Published = { topic: string; payload: string; options: { qos?: number; retain?: boolean } };
@@ -24,12 +33,12 @@ function fakeClient() {
   return { client, emitter, published, subscriptions };
 }
 
-function siteMeasurement(irradiance: number) {
+function siteMeasurement(irradiance: number, production: number = irradiance * 4) {
   return {
     v: 1,
     timestamp: "2026-01-01T10:00:00.000Z",
     irradiance,
-    production: irradiance * 4,
+    production,
     temperature: 25,
     batteryLevel: 50,
     batteryPower: 0,
@@ -39,11 +48,11 @@ function siteMeasurement(irradiance: number) {
   };
 }
 
-function receiveSite(emitter: EventEmitter, irradiance: number): void {
+function receiveSite(emitter: EventEmitter, irradiance: number, production?: number): void {
   emitter.emit(
     "message",
     "solar/SITE01/measurements",
-    Buffer.from(JSON.stringify(siteMeasurement(irradiance))),
+    Buffer.from(JSON.stringify(siteMeasurement(irradiance, production))),
   );
 }
 
@@ -62,21 +71,43 @@ describe("panelCodesToPublish", () => {
 describe("buildPanelMeasurement", () => {
   const now = new Date("2026-01-01T10:00:00.000Z");
 
-  it("produit ensoleillement × 200 / 1000 à ± 5 %", () => {
-    const low = buildPanelMeasurement({ irradiance: 800, faulty: false, random: 0, now });
-    const high = buildPanelMeasurement({ irradiance: 800, faulty: false, random: 0.999999, now });
+  const input = { faulty: false, random: 0.5, now };
+
+  it("produit la part du site (production / 20) à ± 5 %", () => {
+    const low = buildPanelMeasurement({
+      ...input,
+      irradiance: 800,
+      siteProduction: 3200,
+      random: 0,
+    });
+    const high = buildPanelMeasurement({
+      ...input,
+      irradiance: 800,
+      siteProduction: 3200,
+      random: 0.999999,
+    });
     expect(low.production).toBeCloseTo(152, 1);
     expect(high.production).toBeCloseTo(168, 1);
   });
 
+  it("la part d'un panneau à la puissance crête est la puissance nominale du panneau du seed", () => {
+    expect(DEMO_SITE_PEAK_POWER_W / SEED_PANEL_COUNT).toBe(DEFAULT_PANEL_RATED_POWER_W);
+  });
+
   it("divise par 5 la production d'un panneau en panne", () => {
-    const normal = buildPanelMeasurement({ irradiance: 800, faulty: false, random: 0.5, now });
-    const faulty = buildPanelMeasurement({ irradiance: 800, faulty: true, random: 0.5, now });
+    const base = { ...input, irradiance: 800, siteProduction: 3200 };
+    const normal = buildPanelMeasurement(base);
+    const faulty = buildPanelMeasurement({ ...base, faulty: true });
     expect(normal.production / faulty.production).toBeCloseTo(5, 1);
   });
 
   it("donne 0 W la nuit, avec une température valide", () => {
-    const night = buildPanelMeasurement({ irradiance: 0, faulty: false, random: 0.3, now });
+    const night = buildPanelMeasurement({
+      ...input,
+      irradiance: 0,
+      siteProduction: 0,
+      random: 0.3,
+    });
     expect(night.production).toBe(0);
     expect(PanelMeasurementSchema.safeParse(night).success).toBe(true);
   });
@@ -178,6 +209,48 @@ describe("startPanelsMode", () => {
     );
     expect(productions.slice(0, 20).every((p) => p === 200)).toBe(true);
     expect(productions.slice(20).every((p) => p === 0)).toBe(true);
+    stop();
+  });
+
+  it("la somme des 20 panneaux suit la production du site, à ± 5 % près", () => {
+    // Plein soleil, puis pertes de 50 % (potentiomètre), puis panne simulée du site (÷ 5) : les
+    // panneaux suivent la production publiée par le site, sans connaître la cause de la baisse.
+    const cases: Array<{ irradiance: number; production: number }> = [
+      { irradiance: 1000, production: 4000 },
+      { irradiance: 1000, production: 2000 },
+      { irradiance: 600, production: 480 },
+      { irradiance: 0, production: 0 },
+    ];
+    for (const { irradiance, production } of cases) {
+      const { client, emitter, published } = fakeClient();
+      const stop = startPanelsMode(client, options);
+      receiveSite(emitter, irradiance, production);
+      vi.advanceTimersByTime(PERIOD_MS);
+      const sum = published.reduce(
+        (total, m) => total + PanelMeasurementSchema.parse(JSON.parse(m.payload)).production,
+        0,
+      );
+      expect(published).toHaveLength(20);
+      expect(Math.abs(sum - production)).toBeLessThanOrEqual(production * 0.05 + 1);
+      stop();
+    }
+  });
+
+  it("un panneau de FAULTY_PANELS fait passer la somme sous la production du site", () => {
+    const { client, emitter, published } = fakeClient();
+    const stop = startPanelsMode(
+      client,
+      { ...options, faultyPanels: ["P07"] },
+      undefined,
+      () => 0.5,
+    );
+    receiveSite(emitter, 1000, 4000);
+    vi.advanceTimersByTime(PERIOD_MS);
+    const sum = published.reduce(
+      (total, m) => total + PanelMeasurementSchema.parse(JSON.parse(m.payload)).production,
+      0,
+    );
+    expect(sum).toBeCloseTo(19 * 200 + 40, 1);
     stop();
   });
 

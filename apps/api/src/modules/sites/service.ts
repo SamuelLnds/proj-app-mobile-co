@@ -1,6 +1,7 @@
 // Consultation des sites : assemblage de `SiteSummary` et `SiteDetail` (section 7.3).
 import type { LatestMeasurement, SetpointRecord, SiteDetail, SiteSummary } from "@solar/contracts";
 import { AppError, DEFAULT_MESSAGES } from "../../errors";
+import type { TrackerView } from "../tracker/service";
 import type { ControlStateStore } from "./control-states";
 import type { MeasurementRow, SetpointRow, SiteRow, SitesRepository } from "./repository";
 
@@ -46,6 +47,8 @@ function toSetpointRecord(row: SetpointRow): SetpointRecord {
 export function createSitesService(
   repository: SitesRepository,
   controlStates: ControlStateStore,
+  /** Suiveur des panneaux (bonus #59) ; absent, `SiteDetail` n'en a ni commande ni état. */
+  tracker?: { view: (siteId: string, siteCode: string) => Promise<TrackerView> },
 ): SitesService {
   async function summary(site: SiteRow): Promise<SiteSummary> {
     const [device, latest, activeAlertCount] = await Promise.all([
@@ -74,10 +77,11 @@ export function createSitesService(
     async getSite(id) {
       const site = await repository.findSite(id);
       if (!site) throw new AppError("NOT_FOUND", DEFAULT_MESSAGES.NOT_FOUND);
-      const [base, device, setpoint] = await Promise.all([
+      const [base, device, setpoint, trackerView] = await Promise.all([
         summary(site),
         repository.findDevice(site.id),
         repository.findLatestSetpoint(site.id),
+        tracker?.view(site.id, site.code),
       ]);
       return {
         ...base,
@@ -86,6 +90,8 @@ export function createSitesService(
         maxChargePowerW: site.maxChargePowerW,
         currentSetpoint: setpoint ? toSetpointRecord(setpoint) : null,
         controlState: controlStates.get(site.code),
+        currentTrackerCommand: trackerView?.currentTrackerCommand ?? null,
+        trackerState: trackerView?.trackerState ?? null,
         deviceLastSeenAt: device?.lastSeenAt?.toISOString() ?? null,
       };
     },

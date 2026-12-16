@@ -3,6 +3,7 @@ import {
   type ControlMode,
   type SetpointRecord,
   type SiteDetail,
+  type TrackerMode,
 } from "@solar/contracts";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
@@ -10,6 +11,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import {
   useConnectivity,
   useCreateSetpoint,
+  useCreateTrackerCommand,
   useCurrentSiteId,
   useResetSetpoints,
   useSetpoints,
@@ -27,6 +29,8 @@ import {
   SectionTitle,
   Segmented,
   StatusChip,
+  TrackerCard,
+  trackerResultBanner,
   type Tone,
 } from "../../src/components";
 import { DataSourceError } from "../../src/data";
@@ -319,12 +323,14 @@ export default function ControlScreen() {
   const setpoints = useSetpoints(siteId);
   const create = useCreateSetpoint(siteId);
   const resetSetpoints = useResetSetpoints(siteId);
+  const createTracker = useCreateTrackerCommand(siteId);
 
   const [mode, setMode] = useState<ControlMode>("manual");
   const [share, setShare] = useState(70);
   const [confirming, setConfirming] = useState(false);
   const [submittedId, setSubmittedId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [trackerSubmittedId, setTrackerSubmittedId] = useState<string | null>(null);
 
   const data = site.data;
   const viewer = user?.role !== "operator";
@@ -356,6 +362,27 @@ export default function ControlScreen() {
   const submitted =
     submittedId && data?.currentSetpoint?.id === submittedId ? data.currentSetpoint : null;
   const result = submitted && submitted.status !== "sent" ? resultBanner(submitted) : null;
+  const trackerSubmitted =
+    trackerSubmittedId && data?.currentTrackerCommand?.id === trackerSubmittedId
+      ? data.currentTrackerCommand
+      : null;
+  const trackerResult = trackerSubmitted ? trackerResultBanner(trackerSubmitted) : null;
+
+  const sendTracker = (trackerMode: TrackerMode) => {
+    setError(null);
+    createTracker.mutate(
+      { mode: trackerMode },
+      {
+        onSuccess: (record) => setTrackerSubmittedId(record.id),
+        onError: (e) =>
+          setError(
+            e instanceof DataSourceError
+              ? e.message
+              : "La commande d'orientation n'a pas pu être envoyée.",
+          ),
+      },
+    );
+  };
 
   const send = () => {
     setConfirming(false);
@@ -386,7 +413,8 @@ export default function ControlScreen() {
     <Screen
       title="Pilotage"
       subtitle={data?.name ?? "Parc solaire"}
-      onRefresh={() => Promise.all([site.refetch(), resetSetpoints()])}
+      refreshable
+      onRefresh={resetSetpoints}
       onEndReached={loadMore}
       overlay={
         <BottomSheet
@@ -443,6 +471,9 @@ export default function ControlScreen() {
         />
       ) : null}
       {result ? <Banner tone={result.tone} title={result.title} text={result.text} /> : null}
+      {trackerResult ? (
+        <Banner tone={trackerResult.tone} title={trackerResult.title} text={trackerResult.text} />
+      ) : null}
       {error ? <Banner tone="critical" title={error} /> : null}
 
       {data ? <AppliedState site={data} /> : null}
@@ -475,6 +506,16 @@ export default function ControlScreen() {
           <Text style={[typography.label, { color: colors.ink }]}>{disabledHint}</Text>
         ) : null}
       </Card>
+
+      {data ? (
+        <TrackerCard
+          site={data}
+          canCommand={!viewer}
+          disabled={!online || deviceOffline}
+          sending={createTracker.isPending}
+          onCommand={sendTracker}
+        />
+      ) : null}
 
       {history ? <History items={history} loadingMore={setpoints.isFetchingNextPage} /> : null}
     </Screen>

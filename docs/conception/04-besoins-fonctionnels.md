@@ -185,6 +185,17 @@ M2 (données) et M8 (interface) avancent en parallèle après le socle ; M3 et M
 | #108 | Mobile : bandeau d'alerte quand l'app est ouverte | M5 | mobile, design |
 | #110 | Performance : indicateurs tirés de la télémétrie | M6 | api, infra, docs |
 | #111 | Mobile : suspendre les rafraîchissements en arrière-plan | M3 | mobile |
+| #126 | Enrôlement : durées de certificat de 8 h, 24 h et une semaine | M9 | mobile, api, contracts |
+| #127 | Mobile : le geste de rafraîchissement met à jour toutes les données de l'écran | M3 | mobile |
+| #140 | Mobile : l'ouverture de la vue 3D fait planter l'app | Bonus | mobile |
+| #141 | Design : logo et icône de l'app | Livraison | design, mobile |
+| #143 | Firmware : le contrôle du certificat ne bloque plus l'objet | M9 | firmware, docs |
+| #145 | Robustesse : distinguer broker en panne et objet hors ligne | Livraison | api, mobile |
+| #146 | API : un test de la révocation échoue quand le numéro de série commence par 00 | M9 | api |
+| #148 | Mobile : la vue 3D plante encore au montage de la vue GL | Bonus | mobile |
+| #150 | Firmware : enrôlement sans poignée de main TLS à chaque requête | M9 | firmware, infra, docs |
+
+| #152 | Simulation : production du site et des panneaux pilotée par l'ensoleillement | Livraison | firmware, simulator |
 
 ---
 
@@ -508,9 +519,9 @@ M2 (données) et M8 (interface) avancent en parallèle après le socle ; M3 et M
 - Reconnexion automatique (WiFi et MQTT).
 
 **Critères d'acceptation :**
-- [ ] Le statut `online` apparaît sur le broker au démarrage (vérifié avec un client MQTT).
-- [ ] L'arrêt brutal de la simulation fait apparaître `offline`.
-- [ ] Une coupure puis un retour du réseau rétablissent la connexion sans redémarrage.
+- [x] Le statut `online` apparaît sur le broker au démarrage (vérifié avec un client MQTT) : vérifié le 15 décembre sur le VPS, l'API (abonnée au broker) passe l'objet « en ligne » à la connexion de l'ESP32 de Wokwi.
+- [x] L'arrêt brutal de la simulation fait apparaître `offline` : vérifié le 15 décembre, alerte `device_offline` ouverte 2 à 4 s après l'arrêt de Wokwi, notification reçue sur le téléphone.
+- [x] Une coupure puis un retour du réseau rétablissent la connexion sans redémarrage.
 
 **Dépend de :** #11, #19, #65 · **Références :** [Cartographie, section 6](03-cartographie-technique.md)
 
@@ -770,8 +781,8 @@ M2 (données) et M8 (interface) avancent en parallèle après le socle ; M3 et M
 **À faire :** modèle de batterie (capacité 10 000 Wh, facteur de temps 60) mis à jour chaque seconde ; relais de charge et d'injection ; barre de LED proportionnelle au niveau ; valeurs réelles publiées dans `SiteMeasurement`.
 
 **Critères d'acceptation :**
-- [ ] Avec 3 000 W vers la batterie, le niveau passe de 20 % à 95 % en environ 2 à 3 minutes réelles.
-- [ ] Les relais et la barre de LED reflètent les flux et le niveau.
+- [x] Avec 3 000 W vers la batterie, le niveau passe de 20 % à 95 % en environ 2 à 3 minutes réelles.
+- [x] Les relais et la barre de LED reflètent les flux et le niveau.
 
 **Dépend de :** #21 · **Références :** [UML, section 7](02-uml.md)
 
@@ -782,8 +793,8 @@ M2 (données) et M8 (interface) avancent en parallèle après le socle ; M3 et M
 **À faire :** implémenter exactement le logigramme de la section 7 de l'UML : modes `manual`, `automatic`, `discharge`, limites `battery_full`, `battery_low`, `charge_limit`.
 
 **Critères d'acceptation :**
-- [ ] Chaque ligne du tableau « statut renvoyé » de la section 7 est vérifiée dans Wokwi (scénario documenté dans la pull request).
-- [ ] La fonction de calcul est séparée des entrées-sorties, pour pouvoir être testée.
+- [x] Chaque ligne du tableau « statut renvoyé » de la section 7 est vérifiée dans Wokwi (scénario documenté dans la pull request).
+- [x] La fonction de calcul est séparée des entrées-sorties, pour pouvoir être testée : `applyControl` dans `include/control.h`, sans entrée-sortie, testé sur le poste par `test/control/` contre l'algorithme du simulateur.
 
 **Dépend de :** #38 · **Références :** [UML, section 7](02-uml.md)
 
@@ -794,9 +805,9 @@ M2 (données) et M8 (interface) avancent en parallèle après le socle ; M3 et M
 **À faire :** abonnement à `solar/SITE01/setpoint` (QoS 1) ; validation du message ; application ; publication d'un `ControlState` (retained, QoS 1) à la réception et à chaque changement de part appliquée ou de raison.
 
 **Critères d'acceptation :**
-- [ ] Une consigne invalide produit `rejected` / `invalid_setpoint`.
-- [ ] Après une reconnexion, la consigne retained est appliquée.
-- [ ] Les messages respectent le schéma `ControlState`.
+- [x] Une consigne invalide produit `rejected` / `invalid_setpoint`.
+- [x] Après une reconnexion, la consigne retained est appliquée.
+- [x] Les messages respectent le schéma `ControlState`.
 
 **Dépend de :** #39 · **Références :** [Cartographie, section 6.2](03-cartographie-technique.md), [UML, séquences 4.3 et 4.4](02-uml.md)
 
@@ -1031,11 +1042,11 @@ M2 (données) et M8 (interface) avancent en parallèle après le socle ; M3 et M
 - Une fiche de décision pour tout choix structurant qui n'en a pas encore.
 
 **Critères d'acceptation :**
-- [ ] Chaque mesure de sécurité est vérifiée et sa preuve indiquée (test, capture, configuration).
-- [ ] Aucun secret dans l'historique Git (vérifié avec un outil de détection).
-- [ ] Connexion sans certificat, certificat révoqué et demande d'enrôlement non acceptée : chaque refus est vérifié ([D027](../journal/decisions/D027-certificat-objet-et-enrolement.md)).
-- [ ] Chaque thème du chapitre 6 (au repos, mise à jour du firmware, tests d'intrusion, RGPD, ETSI EN 303 645) a une partie qui dit ce qui est fait et pourquoi ce choix.
-- [ ] Le rapport MobSF de l'APK est résumé dans le dossier, avec la suite donnée à chaque point élevé.
+- [x] Chaque mesure de sécurité est vérifiée et sa preuve indiquée (test, capture, configuration).
+- [x] Aucun secret dans l'historique Git (vérifié avec un outil de détection).
+- [x] Connexion sans certificat, certificat révoqué et demande d'enrôlement non acceptée : chaque refus est vérifié ([D027](../journal/decisions/D027-certificat-objet-et-enrolement.md)).
+- [x] Chaque thème du chapitre 6 (au repos, mise à jour du firmware, tests d'intrusion, RGPD, ETSI EN 303 645) a une partie qui dit ce qui est fait et pourquoi ce choix.
+- [x] Le rapport MobSF de l'APK est résumé dans le dossier, avec la suite donnée à chaque point élevé.
 
 **Dépend de :** M5 et M9 terminés, #53 · **Références :** [Étude, section 9](../etude-faisabilite-parc-solaire.md), [D027](../journal/decisions/D027-certificat-objet-et-enrolement.md)
 
@@ -1044,9 +1055,9 @@ M2 (données) et M8 (interface) avancent en parallèle après le socle ; M3 et M
 **Labels :** `type:test`, `priority:core`
 
 **Critères d'acceptation :**
-- [ ] Les services de l'API (`setpoints`, `alerts`, `measurements`, `auth`) sont couverts à 80 % au moins.
-- [ ] Tous les schémas de `contracts` ont un test d'acceptation et un test de refus.
-- [ ] Les composants principaux de l'app (jauge, sélecteur de mode, marqueur de carte) ont un test de rendu.
+- [x] Les services de l'API (`setpoints`, `alerts`, `measurements`, `auth`) sont couverts à 80 % au moins.
+- [x] Tous les schémas de `contracts` ont un test d'acceptation et un test de refus.
+- [x] Les composants principaux de l'app (jauge, sélecteur de mode, marqueur de carte) ont un test de rendu.
 
 **Dépend de :** M5 terminé
 
@@ -1055,8 +1066,8 @@ M2 (données) et M8 (interface) avancent en parallèle après le socle ; M3 et M
 **Labels :** `type:chore`, `area:mobile`, `priority:core`
 
 **Critères d'acceptation :**
-- [ ] Le profil EAS `preview` produit un APK pointant vers l'API hébergée.
-- [ ] L'APK est installé sur le téléphone de test et le lien est partagé au groupe.
+- [x] Le profil EAS `preview` produit un APK pointant vers l'API hébergée.
+- [x] L'APK est installé sur le téléphone de test et le lien est partagé au groupe.
 
 **Dépend de :** #54
 
@@ -1067,11 +1078,11 @@ M2 (données) et M8 (interface) avancent en parallèle après le socle ; M3 et M
 **À faire :** choisir le fournisseur du VPS ([D028](../journal/decisions/D028-hebergement-vps.md)) ; déployer API, base et broker avec Docker Compose derrière Caddy (HTTPS) ; nom de domaine ajouté à `MQTT_TLS_HOSTS` ; pare-feu limité aux ports 443 et 8883 (SSH par clé uniquement) ; variables d'environnement, migrations et seed.
 
 **Critères d'acceptation :**
-- [ ] `GET https://<domaine>/v1/health` renvoie 200 depuis un réseau extérieur.
-- [ ] L'ESP32 de Wokwi se connecte au broker du VPS sans tunnel.
-- [ ] Les ports 1883, 3000 et 5432 ne répondent pas depuis l'extérieur.
-- [ ] L'API du VPS peut joindre le service Expo (sortie HTTPS) : une alerte arrive sur le téléphone de test.
-- [ ] La procédure de déploiement est documentée.
+- [x] `GET https://<domaine>/v1/health` renvoie 200 depuis un réseau extérieur.
+- [x] L'ESP32 de Wokwi se connecte au broker du VPS sans tunnel.
+- [x] Les ports 1883, 3000 et 5432 ne répondent pas depuis l'extérieur.
+- [x] L'API du VPS peut joindre le service Expo (sortie HTTPS) : une alerte arrive sur le téléphone de test.
+- [x] La procédure de déploiement est documentée.
 
 **Dépend de :** M5 terminé
 
@@ -1080,9 +1091,9 @@ M2 (données) et M8 (interface) avancent en parallèle après le socle ; M3 et M
 **Labels :** `type:docs`, `priority:core`
 
 **Critères d'acceptation :**
-- [ ] Le README racine permet à une personne extérieure de lancer le projet (base, API, simulateur, Wokwi, app) en suivant les étapes.
-- [ ] Chaque dossier (`apps/*`, `tools/*`, `packages/*`, `firmware/*`) a un README court.
-- [ ] Les documents de conception sont à jour avec le code livré.
+- [x] Le README racine permet à une personne extérieure de lancer le projet (base, API, simulateur, Wokwi, app) en suivant les étapes.
+- [x] Chaque dossier (`apps/*`, `tools/*`, `packages/*`, `firmware/*`) a un README court.
+- [x] Les documents de conception sont à jour avec le code livré.
 
 **Dépend de :** M5 terminé
 
@@ -1091,7 +1102,7 @@ M2 (données) et M8 (interface) avancent en parallèle après le socle ; M3 et M
 **Labels :** `type:docs`, `priority:core`
 
 **Critères d'acceptation :**
-- [ ] Le scénario couvre les cinq gestes du module et la communication bidirectionnelle (consigne appliquée puis refusée).
+- [x] Le scénario couvre les cinq gestes du module et la communication bidirectionnelle (consigne appliquée puis refusée) : [`scenario-demonstration.md`](../scenario-demonstration.md).
 - [ ] Il a été répété en conditions réelles, avec un plan de secours en cas de panne réseau.
 
 **Dépend de :** #53, #54
@@ -1118,7 +1129,7 @@ M2 (données) et M8 (interface) avancent en parallèle après le socle ; M3 et M
 
 **Critères d'acceptation :**
 - [ ] Fluide sur le téléphone de test avec les 20 panneaux.
-- [ ] Aucune information n'est disponible uniquement en 3D.
+- [x] Aucune information n'est disponible uniquement en 3D.
 
 **Dépend de :** M6 terminé · **Références :** [D013](../journal/decisions/D013-vue-3d-bonus.md)
 
@@ -1129,7 +1140,7 @@ M2 (données) et M8 (interface) avancent en parallèle après le socle ; M3 et M
 **À faire :** servo et deux photorésistances sur l'ESP32 ; orientation automatique ; commande de mode et de position de sécurité depuis l'app. Nécessite une extension des contrats et du modèle de données (fiche de décision et mise à jour des documents avant développement).
 
 **Critères d'acceptation :**
-- [ ] Les documents de conception sont mis à jour avant le code.
+- [x] Les documents de conception sont mis à jour avant le code.
 - [ ] La position de sécurité commandée depuis l'app est appliquée et confirmée par l'objet.
 
 **Dépend de :** M6 terminé
@@ -1141,8 +1152,8 @@ M2 (données) et M8 (interface) avancent en parallèle après le socle ; M3 et M
 **À faire :** route SSE poussant les nouvelles mesures et les changements d'état ; l'app remplace l'interrogation périodique par le flux quand il est disponible, avec retour automatique à l'interrogation en cas de coupure.
 
 **Critères d'acceptation :**
-- [ ] Délai d'affichage d'une nouvelle mesure inférieur à 2 s.
-- [ ] Une coupure du flux ne bloque pas l'app.
+- [x] Délai d'affichage d'une nouvelle mesure inférieur à 2 s.
+- [x] Une coupure du flux ne bloque pas l'app.
 
 **Dépend de :** M6 terminé · **Références :** [D010](../journal/decisions/D010-api-rest-fastify.md)
 
@@ -1153,9 +1164,9 @@ M2 (données) et M8 (interface) avancent en parallèle après le socle ; M3 et M
 **À faire :** route `POST /v1/sites/{id}/panels` (rôle `operator`, `source = 'manual'`) ; écran d'ajout dans l'app : scan du QR code du panneau (caméra, `expo-camera`), position GPS du téléphone, puissance nominale, validation. Les documents de conception sont mis à jour avant le code.
 
 **Critères d'acceptation :**
-- [ ] Un panneau scanné et validé apparaît sur la carte.
-- [ ] Un code déjà existant sur le site est refusé avec un message clair.
-- [ ] Refus de la caméra ou de la localisation : saisie manuelle possible, message expliquant l'intérêt de l'autorisation.
+- [x] Un panneau scanné et validé apparaît sur la carte.
+- [x] Un code déjà existant sur le site est refusé avec un message clair.
+- [x] Refus de la caméra ou de la localisation : saisie manuelle possible, message expliquant l'intérêt de l'autorisation.
 
 **Dépend de :** #61, #62, M6 terminé · **Références :** [D020](../journal/decisions/D020-inventaire-des-panneaux.md), [UML, UC18](02-uml.md)
 
@@ -1187,9 +1198,9 @@ Issues ajoutées le 6 novembre 2026 suite à la décision [D020](../journal/deci
 **À faire :** dans la vue Liste de l'écran Carte, section « Panneaux à positionner » (code, dernière production ; la date de détection n'est pas conservée par le modèle de données) ; bouton « Placer ici » qui demande l'autorisation de localisation (`expo-location`), affiche la position et sa précision, puis envoie le `PATCH` ; formulaire pour corriger le nom et la puissance ; suppression avec confirmation. Actions masquées pour un `viewer`.
 
 **Critères d'acceptation :**
-- [ ] Un panneau ajouté au simulateur (`EXTRA_PANELS`) apparaît dans la section, puis sur la carte une fois placé.
-- [ ] Refus de la localisation : message expliquant comment l'autoriser, aucune erreur bloquante.
-- [ ] Conforme à la maquette « Carte · liste et panneaux à positionner ».
+- [x] Un panneau ajouté au simulateur (`EXTRA_PANELS`) apparaît dans la section, puis sur la carte une fois placé.
+- [x] Refus de la localisation : message expliquant comment l'autoriser, aucune erreur bloquante.
+- [x] Conforme à la maquette « Carte · liste et panneaux à positionner ».
 
 **Dépend de :** #35, #61, #73 · **Références :** [UML, UC17](02-uml.md), maquettes (#2)
 
@@ -1234,8 +1245,8 @@ Issues ajoutées le 6 novembre 2026 suite à la décision [D020](../journal/deci
 - Section « Performance » du dossier technique avec les valeurs d'une session de démonstration (date, durée, conditions : Wokwi par tunnel ou VPS) et la commande pour les recalculer.
 
 **Critères d'acceptation :**
-- [ ] Une commande documentée dans le README recalcule tous les indicateurs pour une période donnée.
-- [ ] Aucune nouvelle table, route ni dépendance : seulement des requêtes sur les données existantes.
+- [x] Une commande documentée dans le README recalcule tous les indicateurs pour une période donnée.
+- [x] Aucune nouvelle table, route ni dépendance : seulement des requêtes sur les données existantes.
 - [ ] Le dossier technique donne les valeurs d'une vraie session et les compare aux délais attendus (consigne appliquée en moins de 30 s, objet hors ligne détecté en moins de 70 s).
 
 **Dépend de :** #54 pour les valeurs finales · **Références :** [Modèle de données](01-modele-donnees.md), [Cartographie](03-cartographie-technique.md)
@@ -1257,6 +1268,259 @@ Issues ajoutées le 6 novembre 2026 suite à la décision [D020](../journal/deci
 - [ ] Vérifié sur le téléphone dans le journal de l'API : plus de requêtes de l'app une fois en arrière-plan.
 
 **Références :** [Cartographie, section 5.3](03-cartographie-technique.md)
+
+### #127 · Mobile : le geste de rafraîchissement met à jour toutes les données de l'écran
+
+**Labels :** `type:feature`, `area:mobile`, `priority:core`
+
+**Contexte :** tirer l'écran vers le bas fait penser que toutes les données se synchronisent. Or chaque écran ne relance qu'une seule requête : la Supervision recharge le site mais pas l'historique, les panneaux ni les alertes ; l'écran Objets recharge les demandes mais pas l'état de l'objet ; la Carte n'a pas de rafraîchissement. Exemple constaté : après avoir accepté un certificat, l'objet n'apparaît « en ligne » qu'au prochain rafraîchissement automatique, alors que le geste de rafraîchissement est le réflexe naturel.
+
+**À faire :**
+- Le geste de rafraîchissement de chaque écran relance **toutes** les requêtes que l'écran affiche (données principales, historique, panneaux, alertes, objets, selon l'écran), par un mécanisme commun plutôt qu'écran par écran.
+- Ajouter le rafraîchissement à la Carte (vues Plan et Liste).
+- Après acceptation, refus ou révocation d'un objet, relancer aussi l'état du site, pour que « en ligne » ou « hors ligne » apparaisse sans attendre.
+- Le témoin de rafraîchissement reste visible jusqu'à la fin de toutes les requêtes ; en cas d'échec, l'écran garde ses dernières données et signale l'erreur (comportement hors ligne inchangé).
+
+**Critères d'acceptation :**
+- [x] Sur chaque écran (Supervision, Carte, Pilotage, Alertes, détail d'un panneau, Objets), le geste relance toutes les requêtes affichées (test).
+- [x] La Carte se rafraîchit au geste (test).
+- [x] Après avoir accepté une demande d'enrôlement, l'état de l'objet est relancé sans attendre l'intervalle (test).
+- [x] Hors ligne, le geste n'efface rien et garde l'indicateur « Hors ligne » (test).
+- [ ] Vérifié sur le téléphone : accepter un certificat puis tirer vers le bas fait passer l'objet « en ligne » aussitôt.
+
+**Références :** [Cartographie, section 5.3](03-cartographie-technique.md)
+
+### #140 · Mobile : l'ouverture de la vue 3D fait planter l'app
+
+**Labels :** `bug`, `area:mobile`, `priority:bonus`
+
+**Contexte :** ouvrir la vue 3D ferme l'app sur le téléphone (APK `preview` du 15 décembre, six plantages relevés par `adb logcat` entre 11 h et 14 h). Le journal donne `TypeError: undefined is not a function` au chargement du module de la scène. Une fois la pile traduite avec la carte des sources d'un bundle reconstruit, la chaîne est : `Park3DScene.tsx` → `@react-three/fiber/native` (version CommonJS) → `require('three')` → `three/build/three.cjs`. Depuis la version 0.187, ce fichier n'est plus qu'une passerelle obsolète : sa première instruction est `process.emitWarning(...)`, fonction qui existe sous Node (les tests passent) mais pas dans React Native. Le `SceneBoundary` de `Park3D.tsx` ne protège pas : en production, Metro signale toute erreur levée à l'initialisation d'un module comme fatale avant que React puisse l'intercepter.
+
+**À faire :**
+- Faire résoudre `three` vers sa version ES (`build/three.module.js`) dans le bundle de l'app : `resolveRequest` dans un `metro.config.js`, ou autre solution équivalente sans polyfill global. Autre piste si elle suffit : revenir à une version de `three` dont la version CommonJS est complète, et la figer.
+- Ajouter un test qui échoue si le bundle Android contient encore `three.cjs` (ou `process.emitWarning`).
+- Mettre à jour la cartographie (arborescence et dépendances) si un `metro.config.js` est ajouté ou si la version de `three` change, et compléter le suivi de [D013](../journal/decisions/D013-vue-3d-bonus.md).
+- Reconstruire l'APK `preview` et vérifier la vue 3D sur le téléphone.
+
+**Critères d'acceptation :**
+- [x] Le bundle Android ne charge plus `three.cjs` (test).
+- [x] Sur le téléphone, la vue 3D s'ouvre avec les 20 panneaux, sans plantage, et l'appui sur un panneau ouvre son détail.
+- [x] `adb logcat -b crash` ne montre plus d'erreur pour `fr.solar.mobile` après ouverture de la vue 3D.
+
+**Dépend de :** — · **Références :** [#58](#58--bonus--vue-3d-du-parc), [D013](../journal/decisions/D013-vue-3d-bonus.md)
+
+### #141 · Design : logo et icône de l'app
+
+**Labels :** `type:design`, `area:mobile`, `priority:core`
+
+**Contexte :** l'app porte encore les images du modèle Expo (`apps/mobile/assets/images/`) : l'icône sur le téléphone, l'écran de démarrage et l'icône adaptative Android montrent le logo d'Expo. Pour la livraison et la soutenance, l'app a besoin de sa propre identité, cohérente avec la charte.
+
+**À faire :**
+- Proposer deux ou trois pistes de logo (par exemple un panneau incliné sous un soleil, ou un soleil stylisé avec un éclair) à partir des couleurs et de la typographie de la charte, et en choisir une en binôme.
+- Décrire le logo retenu dans la charte graphique (construction, couleurs, zone de protection, usages interdits) et garder sa source vectorielle (SVG) dans le dépôt.
+- Produire les images attendues par Expo : `icon.png` (1024 × 1024), icône adaptative Android (avant-plan, arrière-plan, monochrome), `splash-icon.png` et `favicon.png`, puis les brancher dans `app.config.ts` si leurs noms changent.
+- Fiche de décision si le choix engage l'identité du projet.
+
+**Critères d'acceptation :**
+- [x] La charte graphique décrit le logo et ses déclinaisons ; la source SVG est versionnée.
+- [x] Plus aucune image du modèle Expo dans `apps/mobile/assets/images/`.
+- [ ] Sur le téléphone (APK `preview` reconstruit), l'icône, l'icône adaptative (masques rond et carré) et l'écran de démarrage montrent le logo, lisible en thème clair et sombre.
+- [ ] L'icône reste reconnaissable à petite taille (48 px) et en monochrome (icônes à thème d'Android 13+).
+
+**Dépend de :** — · **Références :** [Charte graphique](05-charte-graphique.md)
+
+### #143 · Firmware : le contrôle du certificat ne bloque plus l'objet
+
+**Labels :** `bug`, `area:firmware`, `priority:core`
+
+**Contexte :** dans Wokwi, l'ESP32 contrôle son certificat auprès de l'API par HTTPS toutes les 30 s (`CERTIFICATE_CHECK_PERIOD_MS`). Chaque contrôle ouvre une connexion TLS vers Caddy (chaîne Let's Encrypt ECDSA P-384). Capture réseau sur le VPS du 15/12/2026 : connexion TCP 16 à 40 ms, traitement de l'API 5 à 10 ms, requête HTTP environ 150 ms, mais **34 à plus de 60 s** de calcul cryptographique côté ESP32 émulé entre la réception de la chaîne et l'envoi de sa clé d'échange. Caddy coupe au-delà de 60 s (3 échecs sur 4 observés). L'appel est bloquant : pendant ce temps, la boucle ne publie plus de mesures (une par minute au lieu d'une toutes les 5 s) et ne lit plus MQTT ; le broker a déjà coupé la session pour maintien dépassé.
+
+Ce contrôle n'est pas une barrière de sécurité : à la révocation, l'API retire l'objet de l'ACL et ajoute son certificat à la liste de révocation, et le broker refuse alors publications et nouvelles connexions. Le contrôle sert seulement à ce que l'objet apprenne qu'il est révoqué ou remplacé et relance un enrôlement.
+
+**À faire :**
+- Garder le contrôle déclenché par un événement : refus répétés de connexion par le broker (`MQTT_FAILURES_BEFORE_CHECK`, 3 refus), qui est le cas d'un objet révoqué ou remplacé. L'expiration reste vérifiée localement, sans réseau.
+- Espacer fortement le contrôle périodique, gardé en secours : `CERTIFICATE_CHECK_PERIOD_MS` passe à 1 h (Wokwi tourne à environ la moitié du temps réel).
+- Documenter le délai de détection d'un objet révoqué encore connecté : au plus la période de secours, sans conséquence puisqu'il n'a déjà plus aucun droit et que toute reconnexion est refusée.
+- Mettre à jour la conception, le README du firmware et le dossier technique ; fiche de décision.
+
+**Critères d'acceptation :**
+- [x] `CERTIFICATE_CHECK_PERIOD_MS` vaut 1 h dans `config.h`, avec un commentaire qui explique le choix.
+- [x] Le contrôle déclenché après 3 refus de connexion du broker est conservé et documenté.
+- [x] L'UML (séquence 4.7), la cartographie technique, le README du firmware et le dossier technique sont à jour.
+- [x] Une fiche de décision donne les mesures, les options écartées et le choix retenu.
+- [ ] Vérification dans Wokwi : mesures publiées toutes les 5 s simulées environ, sans trou d'une minute, et capture réseau sans poignée de main HTTPS toutes les 30 s.
+
+**Dépend de :** — · **Références :** [#83](#83--firmware--enrôlement-et-connexion-par-certificat), [D027](../journal/decisions/D027-certificat-objet-et-enrolement.md), [D035](../journal/decisions/D035-signature-des-certificats-par-l-api.md), [UML, section 4.7](02-uml.md)
+### #145 · Robustesse : distinguer broker en panne et objet hors ligne
+
+**Labels :** `bug`, `area:api`, `area:mobile`, `priority:core`
+
+**Contexte :** la grille d'évaluation cite comme erreur à éviter de confondre un broker en panne et un objet hors ligne. C'est ce que fait le projet : si Mosquitto tombe, l'API ne reçoit plus rien et, au bout de `DEVICE_SILENCE_TIMEOUT_S` (60 s), le planificateur (`checkSilence`) passe l'objet `offline`, ouvre une alerte `device_offline` critique et envoie des notifications push. C'est faux : on ne sait pas si l'objet est hors ligne. L'API connaît pourtant l'état de son client MQTT (`broker` de `GET /v1/health`), mais ne l'utilise pas ; l'app, elle, n'affiche que la connectivité réseau du téléphone (bandeau « Hors ligne », #37) et rien sur le broker.
+
+**À faire :**
+- API : tant que le client MQTT de l'API est déconnecté, `checkSilence` ne passe aucun objet hors ligne et n'ouvre aucune alerte. À la reconnexion, le délai de silence repart de zéro : aucun objet n'est déclaré hors ligne avant `DEVICE_SILENCE_TIMEOUT_S` après le retour du broker, ce qui laisse aux objets le temps de republier et évite une salve d'alertes `device_offline`. Le Last Will (publié par le broker lui-même) reste traité normalement.
+- App : requête `GET /v1/health` (TanStack Query, `src/api/`), rafraîchie périodiquement au premier plan seulement (#111) ; un bandeau « Broker MQTT indisponible » (texte et icône, annoncé au lecteur d'écran, jetons du thème) s'affiche en haut de chaque écran quand `broker` vaut `down`. Il est distinct du bandeau « Hors ligne » (#37) et masqué quand le téléphone est hors ligne : seul le bandeau réseau s'affiche alors.
+- Vérifier que l'app n'a pas sa propre logique de fraîcheur qui contredise l'API : l'état de l'objet affiché vient uniquement de `deviceStatus`.
+- Mettre à jour la conception : règles d'alerte et diagramme d'états de l'objet (`02-uml.md`), cartographie (`03-cartographie-technique.md`), charte (`05-charte-graphique.md`).
+
+**Critères d'acceptation :**
+- [x] Client MQTT déconnecté : `checkSilence` ne passe aucun objet hors ligne et n'ouvre aucune alerte, même après plus de 60 s de silence (test).
+- [x] Client reconnecté : pas d'alerte immédiate ; le délai de 60 s s'applique de nouveau à partir de la reconnexion (test).
+- [x] Le bandeau s'affiche quand `/v1/health` renvoie `broker: down`, pas quand il renvoie `up`, ni quand le téléphone est hors ligne (tests).
+- [x] Le bandeau n'utilise que des jetons de thème (clair et sombre), porte une icône et un texte, et est annoncé au lecteur d'écran.
+- [x] La requête de santé utilise `refetchInterval`, donc elle est suspendue en arrière-plan par le `focusManager` (mécanisme de #111, déjà couvert par `app-focus.test.tsx`).
+- [x] Le diagramme d'états de l'objet, les règles d'alerte, la cartographie et la charte sont à jour.
+
+**Dépend de :** — · **Références :** [UML, séquence 4.4 et diagramme 5.2](02-uml.md), [Cartographie, sections 5 et 8](03-cartographie-technique.md), [#37](#37--mobile--affichage-sans-réseau), [#111](#111--mobile--suspendre-les-rafraîchissements-en-arrière-plan)
+
+### #146 · API : un test de la révocation échoue quand le numéro de série commence par 00
+
+**Labels :** `bug`, `type:test`, `area:api`, `priority:core`
+
+**Contexte :** le test « révocation : droits retirés de l'ACL, numéro de série dans la liste de révocation » (`apps/api/src/modules/enrollment/enrollment.test.ts`, vers la ligne 491) échoue de temps en temps en CI ; une relance suffit (PR #142, 15 décembre : `expected [ 'fc4044…' ] to deeply equal [ '00fc4044…' ]`). `randomSerialNumber()` (`apps/api/src/modules/enrollment/authority.ts`) tire 16 octets et met seulement le premier bit à 0 : environ une fois sur 128, le premier octet vaut `0x00`. L'encodage DER d'un entier interdit ce zéro de tête : le certificat et la liste de révocation portent donc `fc4044…`, alors que la base et la réponse de l'API gardent `00fc4044…`. Le broker compare des nombres, donc la révocation fonctionne, mais le numéro enregistré n'est pas celui du certificat.
+
+**À faire :**
+- Tirer un numéro dont le premier octet est compris entre `0x01` et `0x7f` (positif et sans zéro de tête), pour que la base, la réponse de l'API, le certificat et la liste de révocation portent la même chaîne.
+- Ajouter un test de `randomSerialNumber()` qui force le cas d'un premier octet nul (générateur simulé) et vérifie que le numéro garde 32 caractères hexadécimaux sans `00` en tête.
+- Vérifier que le modèle de données (`01-modele-donnees.md`, colonne du numéro de série) décrit bien ce format, sinon le préciser.
+
+**Critères d'acceptation :**
+- [x] `randomSerialNumber()` ne produit plus de numéro commençant par `00` (test avec un générateur simulé).
+- [x] Le test de la révocation compare le numéro de la base à celui de la liste de révocation sans échec aléatoire.
+- [ ] Lint, types et tests passent en CI.
+
+**Dépend de :** — · **Références :** [D035](../journal/decisions/D035-signature-des-certificats-par-l-api.md)
+
+### #148 · Mobile : la vue 3D plante encore au montage de la vue GL
+
+**Labels :** `bug`, `area:mobile`, `priority:bonus`
+
+**Contexte :** la correction de #140 (PR #142, `three` résolu vers `three.module.js`) a supprimé l'erreur JavaScript au chargement du module, mais la vue 3D ferme toujours l'app. APK `preview` compilée le 15 décembre depuis `develop` (`44dffca`), deux plantages relevés par `adb logcat -b crash` à 16 h 50 et 16 h 51. L'erreur est désormais **native** et survient au montage de la vue :
+
+```
+java.lang.IllegalStateException: Didn't find a correct constructor for class ht1
+  at expo.modules.kotlin.views.SimpleViewManagerWrapper.createViewInstance
+  at com.facebook.react.uimanager.ViewManager.createView
+  at com.facebook.react.fabric.mounting.SurfaceMountingManager.createViewUnsafe
+```
+
+`SimpleViewManagerWrapper` instancie par réflexion la classe de vue d'un module Expo ; la vue montée par la scène 3D est la `GLView` d'`expo-gl` (`@react-three/fiber/native`). Le nom `ht1` montre que le code natif est minifié et renommé par R8 dans le build de production. Hypothèse principale : R8 a supprimé ou modifié le constructeur de la classe de vue d'`expo-gl`, que le module retrouve par réflexion. Le JavaScript n'est plus en cause.
+
+**À faire :**
+- Retrouver la classe réelle derrière `ht1` avec le fichier de correspondance R8 du build EAS (`mapping.txt`, ou `retrace` sur la pile) pour confirmer qu'il s'agit de la vue d'`expo-gl`.
+- Corriger, de préférence par une règle de conservation ciblée (`expo-build-properties`, `android.extraProguardRules`, par exemple `-keep class expo.modules.gl.** { *; }`), sinon en vérifiant la compatibilité des versions d'`expo-gl` et d'`expo-modules-core` avec le SDK, en dernier recours en désactivant la minification R8.
+- Reconstruire l'APK `preview` et vérifier la vue 3D sur le téléphone.
+- Mettre à jour la cartographie (dépendances, configuration) et le suivi de [D013](../journal/decisions/D013-vue-3d-bonus.md).
+
+**Critères d'acceptation :**
+- [x] La classe en cause est identifiée (pile désobfusquée) et la cause est écrite dans le suivi de D013.
+- [ ] Sur le téléphone, la vue 3D s'ouvre avec les 20 panneaux, sans plantage, et l'appui sur un panneau ouvre son détail.
+- [ ] `adb logcat -b crash` ne montre plus d'erreur pour `fr.solar.mobile` après ouverture de la vue 3D.
+
+**Dépend de :** — · **Références :** [#140](#140--mobile--louverture-de-la-vue-3d-fait-planter-lapp), [D013](../journal/decisions/D013-vue-3d-bonus.md)
+
+### #150 · Firmware : enrôlement sans poignée de main TLS à chaque requête
+
+**Labels :** `bug`, `area:firmware`, `area:infra`, `priority:core`
+
+**Contexte :** après la correction de #143, l'enrôlement dans Wokwi reste lent. `callApi()` (`src/enrollment.cpp`) crée à chaque appel un `WiFiClientSecure` et un `HTTPClient` locaux, puis ferme la connexion : chaque requête refait une poignée de main TLS complète. Avec l'ancien certificat ECDSA P-384 de Caddy, elle prenait 34 à plus de 60 s de calcul sur l'ESP32 émulé (Caddy coupe au-delà de 60 s). Capture réseau sur le VPS du 15/12/2026 :
+
+| Étape de l'enrôlement | Durée |
+|---|---|
+| `POST /v1/enrollments` reçu par l'API | 34 s après l'ouverture de la connexion |
+| Interrogation de suivi `GET /v1/enrollments/{empreinte}` | 47 s de poignée de main |
+| Connexion MQTT en TLS mutuel | 12 s |
+
+Environ une minute s'écoule entre l'acceptation par l'exploitant et la mise en ligne, et les demandes restent longtemps affichées comme non résolues dans l'app. Pour comparer, la vérification du certificat **RSA** du broker par l'ESP32 prend 0,6 s sur la même capture.
+
+**À faire :**
+- Serveur (fait le 16/12/2026) : Caddy sert un certificat **RSA 2048** (`key_type rsa2048` dans le bloc `tls`), vérifié bien plus vite par l'ESP32. Reporter la ligne dans `infra/vps/Caddyfile` et documenter la procédure : changer `key_type` ne suffit pas, il faut mettre de côté le certificat existant puis redémarrer Caddy. La chaîne (feuille RSA 2048, `YR1`, `Root YR`) se vérifie avec `infra/mosquitto/letsencrypt-roots.pem` : le firmware n'a rien à changer de ce côté.
+- Firmware : conserver la connexion HTTPS entre les requêtes de l'enrôlement (`WiFiClientSecure` et `HTTPClient` au niveau du module, `setCACert` une fois, `setReuse(true)`). La demande puis toutes les interrogations de suivi passent par la même connexion tant que Caddy la garde ouverte (délai d'inactivité de 5 min par défaut).
+- Une seule nouvelle tentative, sur une connexion neuve, si le serveur a fermé la connexion conservée.
+- Fonctionner aussi en HTTP (`plain`, développement local) ; libérer la connexion une fois l'enrôlement terminé (`Phase::Ready`) pour ne pas garder, à côté de MQTT, une seconde session TLS d'environ 40 ko ; le contrôle de secours du certificat (#143) ouvre une connexion et la referme aussitôt.
+- Ne pas changer le comportement fonctionnel de l'enrôlement ([D027](../journal/decisions/D027-certificat-objet-et-enrolement.md), [D035](../journal/decisions/D035-signature-des-certificats-par-l-api.md)), ni les délais ni les constantes partagées.
+- Mettre à jour la conception, le README du firmware, `infra/README.md` et les dossiers ; fiche de décision.
+
+**Critères d'acceptation :**
+- [ ] `infra/vps/Caddyfile` porte `key_type rsa2048` et la procédure de changement de type de certificat est documentée (`infra/README.md`).
+- [ ] Le certificat servi par le VPS est de type RSA 2048 : `openssl s_client -connect <domaine>:443 -servername <domaine>` indique `Server public key is 2048 bit` et un échange `RSA`.
+- [ ] L'enrôlement réutilise la même connexion HTTPS pour la demande et les interrogations de suivi (une seule poignée de main).
+- [ ] La connexion est fermée au passage en `Phase::Ready` ; le contrôle de secours du certificat la referme après chaque appel.
+- [ ] Une fermeture de la connexion par le serveur est rattrapée par une seule nouvelle tentative ; le mode HTTP (`plain`) fonctionne.
+- [ ] Le test de la décision de nouvelle tentative (`include/enrollment_text.h`) passe ; lint, types et tests passent.
+- [ ] La cartographie technique, l'UML (séquence 4.7), le README du firmware, `infra/README.md` et le dossier technique sont à jour ; une fiche de décision ([D040](../journal/decisions/D040-connexion-https-conservee-et-certificat-rsa.md)) donne les mesures, les options et le choix.
+- [ ] Vérification dans Wokwi (à faire par le binôme) : une seule poignée de main HTTPS pendant l'enrôlement, mise en ligne de l'objet en quelques secondes après l'acceptation, firmware compilé sous PlatformIO.
+
+**Dépend de :** [#143](#143--firmware--le-contrôle-du-certificat-ne-bloque-plus-lobjet) · **Références :** [#83](#83--firmware--enrôlement-et-connexion-par-certificat), [D027](../journal/decisions/D027-certificat-objet-et-enrolement.md), [D028](../journal/decisions/D028-hebergement-vps.md), [D039](../journal/decisions/D039-controle-du-certificat-sur-evenement.md), [UML, section 4.7](02-uml.md)
+
+### #152 · Simulation : production du site et des panneaux pilotée par l'ensoleillement
+
+**Labels :** `type:feature`, `area:firmware`, `area:simulator`, `priority:core`
+
+**Contexte :** mesures de Wokwi du 16/12/2026 : le site affiche **4 000 W** pour **55 W/m²**, alors que les 20 panneaux produisent environ 11 W chacun, soit **221 W** au total. Deux entrées indépendantes produisent des chiffres incohérents : la production du site vient uniquement du potentiomètre (de 0 à 4 000 W, `productionFromRaw` du firmware), sans lien avec la photorésistance ; les panneaux simulés suivent l'ensoleillement de la dernière mesure du site (ensoleillement × 200 / 1 000, à ± 5 %), sans lien avec le potentiomètre. Le simulateur en mode objet calcule déjà la production d'après l'ensoleillement : le firmware et l'implémentation de référence divergent.
+
+**À faire :**
+- Une seule chaîne physique : **la lumière pilote toute la production**, le **potentiomètre représente les pertes du site** (encrassement, ombrage). Production du site = `DEMO_SITE_PEAK_POWER_W` × ensoleillement / 1 000 × (1 − pertes), bornée de 0 à la puissance crête, puis divisée par `FAULT_PRODUCTION_DIVISOR` quand la panne simulée est active.
+- Potentiomètre : 0 % = aucune perte, maximum = `DEMO_SITE_MAX_LOSS_PCT` (80 %, constante partagée recopiée dans `config.h`). Position par défaut dans Wokwi : 0 %, donc production pleine sans y toucher.
+- Panneaux : chacun produit la part du site (production du site / 20, à ± 5 %), lue dans la dernière mesure du site. Aucun format MQTT ne change.
+- Simulateur en mode objet : même formule (pertes à 0 par défaut, sans potentiomètre).
+- Mettre à jour le message série `Capteurs : …` (pertes), la conception (section 7 de l'UML, cartographie), le README du firmware et la synthèse ; fiche de décision.
+
+**Critères d'acceptation :**
+- [x] Le firmware calcule la production avec la formule ci-dessus (`productionFrom`, `include/readings.h`) et le simulateur en mode objet avec la même (`productionFor`), comparées par le test du firmware compilé sur le poste.
+- [x] Le potentiomètre donne les pertes (0 à `DEMO_SITE_MAX_LOSS_PCT` %) et le message série `Capteurs : …` les affiche ; `DEMO_SITE_MAX_LOSS_PCT` est identique dans `@solar/contracts` et `config.h` (test).
+- [x] La somme des 20 panneaux suit la production du site, à ± 5 % près, avec pertes et avec panne simulée du site (test) ; l'écart dû à `FAULTY_PANELS` est documenté.
+- [x] L'UML (section 7), la cartographie, le README du firmware et la synthèse sont à jour ; une fiche de décision donne le choix et ses alternatives.
+- [ ] Vérification dans Wokwi : curseur de lumière de 0 à 4 000 W sans toucher au potentiomètre, pertes visibles dans le moniteur série et dans l'app, somme des panneaux proche de la production du site.
+
+**Dépend de :** — · **Références :** [D041](../journal/decisions/D041-production-par-ensoleillement.md), [UML, section 7](02-uml.md), [D038](../journal/decisions/D038-rotation-des-panneaux.md)
+
+### #154 · Bonus : vue 3D immersive (navigation, soleil, flux d'énergie)
+
+**Labels :** `type:feature`, `area:mobile`, `priority:bonus`
+
+**Contexte :** la vue 3D livrée par #58 fonctionne sur le téléphone depuis #148, mais elle n'apporte rien de plus que le plan : sol uni, pavés verts, caméra fixe. Elle doit montrer ce que le plan ne montre pas : l'orientation des panneaux face au soleil et la répartition de la production entre batterie et réseau.
+
+**À faire :**
+- **Navigation :** un doigt fait tourner la caméra autour du parc, deux doigts zooment, un double appui revient à la vue de départ ; angle vertical et distance bornés. Gestes par `PanResponder` de React Native, sans nouvelle dépendance. Arrivée animée de la caméra à l'ouverture.
+- **Panneaux et soleil :** modules détaillés (cadre, cellules, poteau, support) ; les suiveurs pivotent avec l'angle reçu du site (déjà transmis). Un soleil placé selon l'heure locale (arc simplifié du lever au coucher, de nuit sous l'horizon) éclaire la scène, avec une intensité qui suit l'ensoleillement mesuré. Ombres portées si `expo-gl` les supporte, sinon ombre simulée sous chaque panneau.
+- **Statut :** la teinte des cellules suit la production du panneau ; un panneau en alerte se soulève et pulse (indice par le mouvement en plus de la couleur) ; un panneau sans données est grisé et transparent.
+- **Flux d'énergie :** un conteneur de batterie et un poste de raccordement au réseau dans la scène, reliés au parc par des câbles visibles au sol ; des particules avancent lentement sur ces câbles, dans le sens du flux, selon le signe et la valeur de `batteryPower` et `gridPower` de la dernière mesure du site (couleur par destination, épaisseur du câble et nombre de particules croissant avec la puissance) ; le niveau de la batterie est visible sur le conteneur.
+- **Fiches batterie et réseau :** la batterie et le poste réseau sont cliquables ; un appui affiche sous la vue une fiche du même style que celle d'un panneau (batterie : niveau, état charge, décharge ou repos, puissance ; réseau : puissance injectée et part de la production). Un seul élément (panneau, batterie ou réseau) est sélectionné à la fois.
+- **Lisibilité :** l'éclairage de base, le sol herbeux et le ciel (dégradé selon l'heure, disque solaire) rendent la scène lisible de jour comme de nuit et dans les deux thèmes, quelle que soit la mesure d'ensoleillement ; la caméra reste à 15° au moins au-dessus de l'horizon.
+- La logique de calcul (position du soleil, caméra bornée, débits des flux, teinte selon la production) est dans des fonctions pures de `src/utils/`, testées ; la scène ne fait que les afficher.
+- Mettre à jour le suivi de D013, la cartographie (structure de `src/components/` et `src/utils/`) et la maquette ou la charte si de nouvelles couleurs sont nécessaires (jetons de `src/theme/` uniquement).
+
+**Critères d'acceptation :**
+- [ ] Sur le téléphone de test : rotation, zoom et retour à la vue de départ fonctionnent ; la caméra ne passe jamais sous le sol.
+- [x] Les suiveurs suivent l'angle du site ; le soleil et la lumière changent avec l'heure et l'ensoleillement (test des fonctions pures).
+- [ ] Les flux affichés correspondent au sens et à la proportion de `batteryPower` et `gridPower` (test, fait) ; le niveau de la batterie est visible (à vérifier sur le téléphone).
+- [ ] La batterie et le poste réseau sont cliquables et affichent leur fiche ; un seul élément est sélectionné à la fois (fiches testées, essai sur téléphone à faire).
+- [ ] Scène lisible sur le téléphone de test, en thèmes clair et sombre, même à faible ensoleillement (éclairage de base testé).
+- [ ] Un panneau en alerte se distingue sans dépendre de la couleur ; l'appui sur un panneau ouvre toujours sa fiche.
+- [ ] Fluide sur le téléphone de test avec les 20 panneaux, en thème clair et sombre ; aucune couleur écrite en dur.
+- [ ] Aucune information n'est disponible uniquement en 3D ; le résumé lu par le lecteur d'écran reste à jour.
+- [x] Suivi de D013 et cartographie à jour.
+
+**Dépend de :** [#148](#148--mobile--la-vue-3d-plante-encore-au-montage-de-la-vue-gl) · **Références :** [D013](../journal/decisions/D013-vue-3d-bonus.md), [D038](../journal/decisions/D038-rotation-des-panneaux.md), [charte graphique](05-charte-graphique.md)
+
+### #156 · Simulation : réglages de départ réalistes dans Wokwi
+
+**Labels :** `type:chore`, `area:firmware`, `priority:core`
+
+**Contexte :** au démarrage de Wokwi, le curseur de lumière est à 500 lux (environ 5 W/m²) et le potentiomètre à 0 % : la production affichée n'a rien de réaliste tant qu'on ne touche pas aux réglages, et le rôle du potentiomètre (pertes, D041) n'est pas assez expliqué sur le schéma du montage.
+
+**À faire :**
+- `firmware/site-device/diagram.json` : lumière du site à 50 000 lux (500 W/m²) et potentiomètre à 14 % de pertes (`value` 179 sur 1023, 179 / 1023 × 80 % ≈ 14 %, valeur courante des calculateurs de production pour l'encrassement, les câbles et l'onduleur), soit environ 1 720 W au démarrage.
+- Compléter la note du potentiomètre sur `docs/conception/montage-wokwi.png` (exemples de pertes, effet sur la production).
+- Mettre à jour le README du firmware (valeurs de départ) et le suivi de D041.
+
+**Critères d'acceptation :**
+- [ ] Au démarrage de Wokwi, sans toucher aux réglages, le moniteur série affiche environ 500 W/m², 14 % de pertes et 1 720 W.
+- [x] La note du potentiomètre du schéma cite des exemples de pertes et indique que la production baisse quand on le monte.
+- [x] README du firmware et suivi de D041 à jour ; les scénarios de pilotage qui supposent un potentiomètre à 0 % le disent toujours explicitement.
+
+**Dépend de :** [#152](#152--simulation--production-du-site-et-des-panneaux-pilotée-par-lensoleillement) · **Références :** [D041](../journal/decisions/D041-production-par-ensoleillement.md)
 
 ## 11. Ajouts suite au changement de broker
 
@@ -1437,10 +1701,10 @@ La sécurité de l'objet fait partie du socle : le projet n'est pas réalisé sa
 - Mécanisme de rechargement du broker par l'API après modification de l'ACL ou de la liste de révocation (signal ou redémarrage du conteneur), avec vérification de son effet sur une connexion déjà ouverte.
 
 **Critères d'acceptation :**
-- [ ] Une connexion sur 8883 sans certificat client, avec un certificat expiré ou avec un certificat d'une autre autorité est refusée.
-- [ ] Un certificat valide de nom commun `device-site01` se connecte et n'a que les droits de l'objet (section 6.3 de la cartographie).
-- [ ] Après retrait de l'ACL, les publications de l'objet sont refusées ; après ajout à la liste de révocation, sa reconnexion est refusée.
-- [ ] Documentation mise à jour : `README.md` (création de l'autorité des objets, `pnpm mqtt:setup`, révocation, problèmes connus), `infra/README.md` et la partie sécurité de `docs/synthese-projet.md`.
+- [x] Une connexion sur 8883 sans certificat client, avec un certificat expiré ou avec un certificat d'une autre autorité est refusée.
+- [x] Un certificat valide de nom commun `device-site01` se connecte et n'a que les droits de l'objet (section 6.3 de la cartographie).
+- [x] Après retrait de l'ACL, les publications de l'objet sont refusées ; après ajout à la liste de révocation, sa reconnexion est refusée.
+- [x] Documentation mise à jour : `README.md` (création de l'autorité des objets, `pnpm mqtt:setup`, révocation, problèmes connus), `infra/README.md` et la partie sécurité de `docs/synthese-projet.md`.
 
 **Dépend de :** #11, #65 · **Références :** [D027](../journal/decisions/D027-certificat-objet-et-enrolement.md), [Cartographie, sections 5.6 et 6.3](03-cartographie-technique.md)
 
@@ -1455,16 +1719,16 @@ La sécurité de l'objet fait partie du socle : le projet n'est pas réalisé sa
 - Constantes `ENROLLMENT_PENDING_TTL_MIN`, `ENROLLMENT_POLL_PERIOD_S`, `DEVICE_CERT_DEFAULT_TTL_H`, `DEVICE_CERT_MAX_TTL_H` dans `@solar/contracts`.
 - Schémas dans `@solar/contracts` et routes ajoutées à la section 7 de la cartographie : demande (`POST`, nom et CSR, réponse `202` avec l'empreinte) et suivi par empreinte (`GET`), publics ; liste, acceptation (avec durée), refus et révocation, réservés au rôle `operator`.
 - Empreinte = SHA-256 de la clé publique du CSR. Demande en attente expirée après 30 min ; une seule demande en attente par nom.
-- Signature du CSR par l'autorité des objets : **nom commun imposé** (le nom approuvé, celui du CSR est ignoré), durée de 8 h par défaut et 48 h au plus ; dépendance de signature ajoutée à la cartographie.
+- Signature du CSR par l'autorité des objets : **nom commun imposé** (le nom approuvé, celui du CSR est ignoré), durée de 8 h par défaut et 168 h (une semaine) au plus ; dépendance de signature ajoutée à la cartographie.
 - À l'acceptation : entrée ACL de l'objet et rechargement du broker (#80). À la révocation : retrait de l'ACL, ajout à la liste de révocation, rechargement. Un nouvel enrôlement accepté révoque le certificat précédent du même nom.
 - Limitation du débit des routes publiques.
 
 **Critères d'acceptation :**
-- [ ] Aucun certificat n'est délivré avant l'acceptation par un exploitant ; un lecteur reçoit `403 FORBIDDEN` sur les routes d'administration.
-- [ ] Le nom commun du certificat est le nom approuvé, quel que soit celui du CSR.
-- [ ] Aucune requête ni réponse d'enrôlement ne contient de clé privée (test : le mot `PRIVATE` n'y apparaît pas) ; la clé de l'autorité n'apparaît ni dans le dépôt ni dans les logs.
-- [ ] Tests : demande, empreinte, expiration de la demande, doublon de nom, acceptation, refus, révocation, CSR invalide.
-- [ ] Documentation mise à jour : routes et codes d'erreur dans la cartographie, partie sécurité et « Où on en est » de `docs/synthese-projet.md`.
+- [x] Aucun certificat n'est délivré avant l'acceptation par un exploitant ; un lecteur reçoit `403 FORBIDDEN` sur les routes d'administration.
+- [x] Le nom commun du certificat est le nom approuvé, quel que soit celui du CSR.
+- [x] Aucune requête ni réponse d'enrôlement ne contient de clé privée (test : le mot `PRIVATE` n'y apparaît pas) ; la clé de l'autorité n'apparaît ni dans le dépôt ni dans les logs.
+- [x] Tests : demande, empreinte, expiration de la demande, doublon de nom, acceptation, refus, révocation, CSR invalide.
+- [x] Documentation mise à jour : routes et codes d'erreur dans la cartographie, partie sécurité et « Où on en est » de `docs/synthese-projet.md`.
 
 **Dépend de :** #13, #27, #80 · **Références :** [D027](../journal/decisions/D027-certificat-objet-et-enrolement.md), [UML, section 4.7](02-uml.md), [Cartographie, sections 7 et 8](03-cartographie-technique.md)
 
@@ -1481,9 +1745,9 @@ La sécurité de l'objet fait partie du socle : le projet n'est pas réalisé sa
 
 **Critères d'acceptation :**
 - [ ] Conforme à la maquette, clair et sombre.
-- [ ] L'empreinte est affichée en entier et lisible à voix haute ; l'acceptation rappelle de la comparer.
-- [ ] La révocation demande une confirmation explicite ; un lecteur ne voit aucune action.
-- [ ] Documentation mise à jour : `apps/mobile/README.md`, partie sécurité et « Où on en est » de `docs/synthese-projet.md`.
+- [x] L'empreinte est affichée en entier et lisible à voix haute ; l'acceptation rappelle de la comparer.
+- [x] La révocation demande une confirmation explicite ; un lecteur ne voit aucune action.
+- [x] Documentation mise à jour : `apps/mobile/README.md`, partie sécurité et « Où on en est » de `docs/synthese-projet.md`.
 
 **Dépend de :** #69, #70 ; #81 pour le branchement · **Références :** [D027](../journal/decisions/D027-certificat-objet-et-enrolement.md), [Charte graphique](05-charte-graphique.md)
 
@@ -1494,17 +1758,17 @@ La sécurité de l'objet fait partie du socle : le projet n'est pas réalisé sa
 **Contexte :** le projet Wokwi est public : l'objet ne doit contenir aucun secret ([D027](../journal/decisions/D027-certificat-objet-et-enrolement.md)).
 
 **À faire :**
-- Au démarrage sans certificat valide, après l'heure NTP : clé P-256 en mémoire et CSR (mbedTLS) ; affichage sur le moniteur série du nom et de l'empreinte de la clé publique, jamais de la clé privée.
+- Au démarrage sans certificat valide, après l'heure NTP : clé P-256 en mémoire et CSR (mbedTLS) ; affichage sur le moniteur série du nom et de l'empreinte de la clé publique, jamais de la clé privée. L'empreinte est affichée comme dans l'app : SHA-256 de la clé publique (`SubjectPublicKeyInfo` en DER), en hexadécimal minuscule, groupes de 4 caractères, 4 groupes par ligne ([charte, « Section Objets »](05-charte-graphique.md)).
 - Demande au service d'enrôlement en HTTPS (racine publique du certificat de l'API embarquée, [D028](../journal/decisions/D028-hebergement-vps.md)), puis suivi toutes les 3 s jusqu'à l'acceptation ou au refus, avec l'état affiché sur le moniteur série.
 - Vérification de la réponse : nom commun et clé publique du certificat identiques aux siens, sinon rejet.
 - Connexion MQTT sur 8883 avec le certificat et la clé privée (`setCertificate`, `setPrivateKey`), à la place de l'identifiant et du mot de passe de #20.
 - Nouvelle demande après un refus de connexion (certificat révoqué ou expiré).
 
 **Critères d'acceptation :**
-- [ ] Le projet Wokwi ne contient ni mot de passe MQTT ni clé privée.
+- [x] Le projet Wokwi ne contient ni mot de passe MQTT ni clé privée.
 - [ ] L'empreinte affichée par l'objet est celle que montre l'app ; après acceptation, l'objet publie `online` puis ses mesures.
 - [ ] Après révocation, l'objet est refusé par le broker et refait une demande.
-- [ ] Documentation mise à jour : `README.md` et `firmware/site-device/README.md` (enrôlement dans Wokwi, plus de mot de passe dans `secrets.h`, problèmes connus), partie sécurité de `docs/synthese-projet.md`.
+- [x] Documentation mise à jour : `README.md` et `firmware/site-device/README.md` (enrôlement dans Wokwi, plus de mot de passe dans `secrets.h`, problèmes connus), partie sécurité de `docs/synthese-projet.md`.
 
 **Dépend de :** #20, #81 · **Références :** [D027](../journal/decisions/D027-certificat-objet-et-enrolement.md), [UML, section 4.7](02-uml.md)
 
@@ -1518,7 +1782,7 @@ La sécurité de l'objet fait partie du socle : le projet n'est pas réalisé sa
 
 **Critères d'acceptation :**
 - [ ] Le parcours complet (demande, comparaison de l'empreinte et acceptation dans l'app, connexion, révocation, refus) fonctionne en local.
-- [ ] Aucun mot de passe MQTT n'est utilisé en mode objet du site, et aucune clé privée ne transite.
-- [ ] Documentation mise à jour : `README.md` (variables d'enrôlement du simulateur), « Où on en est » de `docs/synthese-projet.md`.
+- [x] Aucun mot de passe MQTT n'est utilisé en mode objet du site, et aucune clé privée ne transite.
+- [x] Documentation mise à jour : `README.md` (variables d'enrôlement du simulateur), « Où on en est » de `docs/synthese-projet.md`.
 
 **Dépend de :** #64, #81 · **Références :** [D027](../journal/decisions/D027-certificat-objet-et-enrolement.md), [UML, section 4.7](02-uml.md)

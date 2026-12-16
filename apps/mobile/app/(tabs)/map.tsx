@@ -1,7 +1,6 @@
 import { DEFAULT_PANEL_RATED_POWER_W, type PanelSummary } from "@solar/contracts";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import type * as ExpoLocation from "expo-location";
 import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 
 import {
@@ -25,45 +24,16 @@ import {
   TextField,
   toneColors,
 } from "../../src/components";
+import { EnergyCard } from "../../src/components/EnergyCard";
+import { Park3D } from "../../src/components/Park3D";
 import { PANEL_STATUS, ParkPlan } from "../../src/components/ParkPlan";
 import { dataSource, DataSourceError } from "../../src/data";
 import { Icon, radius, sizes, spacing, typography, useTheme } from "../../src/theme";
 import { formatPower } from "../../src/utils/format";
+import { locatePhone, type Position } from "../../src/utils/location";
+import type { EnergyNode } from "../../src/utils/park-flows";
 
-type View_ = "map" | "list";
-
-type Position = { latitude: number; longitude: number; accuracy: number };
-
-/**
- * Position du téléphone pour placer un panneau (#62, D020). Avec les données d'exemple, elle
- * est simulée près du site ; avec l'API, c'est la vraie position GPS (expo-location).
- */
-async function locatePhone(site: { latitude: number; longitude: number }): Promise<Position> {
-  if (dataSource.kind === "mock") {
-    return { latitude: site.latitude - 0.00006, longitude: site.longitude + 0.0004, accuracy: 4 };
-  }
-  let Location: typeof ExpoLocation;
-  try {
-    // Chargé à la demande : une version de l'app sans ce module ne plante pas au démarrage.
-    Location = await import("expo-location");
-  } catch {
-    throw new Error("La localisation n'est pas disponible dans cette version de l'app.");
-  }
-  const { status } = await Location.requestForegroundPermissionsAsync();
-  if (status !== "granted") {
-    throw new Error(
-      "La localisation est refusée. Autorisez-la dans Réglages › Applications › Solar › Autorisations, puis réessayez.",
-    );
-  }
-  const { coords } = await Location.getCurrentPositionAsync({
-    accuracy: Location.Accuracy.Highest,
-  });
-  return {
-    latitude: coords.latitude,
-    longitude: coords.longitude,
-    accuracy: Math.round(coords.accuracy ?? 0),
-  };
-}
+type View_ = "map" | "3d" | "list";
 
 function Legend({ panels }: { panels: PanelSummary[] }) {
   const { colors } = useTheme();
@@ -136,6 +106,20 @@ function PanelRow({ panel }: { panel: PanelSummary }) {
   );
 }
 
+/** Parc sans panneau, ou sans panneau positionné : texte et icône, jamais une zone vide muette. */
+function EmptyPanels({ title, text }: { title: string; text: string }) {
+  const { colors } = useTheme();
+  return (
+    <Card style={styles.emptyCard}>
+      <Icon name="MapPin" color={colors.inkMuted} size={40} />
+      <Text accessibilityRole="header" style={[typography.heading, { color: colors.ink }]}>
+        {title}
+      </Text>
+      <Text style={[typography.body, styles.center, { color: colors.inkMuted }]}>{text}</Text>
+    </Card>
+  );
+}
+
 export default function MapScreen() {
   const { colors } = useTheme();
   const { user } = useAuth();
@@ -147,16 +131,26 @@ export default function MapScreen() {
   const [position, setPosition] = useState<Position | null>(null);
   const [locating, setLocating] = useState(false);
   const [view, setView] = useState<View_>("map");
-  const [selected, setSelected] = useState<PanelSummary | null>(null);
+  const [selectedPanelState, setSelectedPanelState] = useState<PanelSummary | null>(null);
+  const [node, setNode] = useState<EnergyNode | null>(null);
+  // Un seul élément sélectionné à la fois : panneau, batterie ou poste réseau.
+  const selected = node ? null : selectedPanelState;
+  const setSelected = (panel: PanelSummary | null) => {
+    setSelectedPanelState(panel);
+    setNode(null);
+  };
   const [placing, setPlacing] = useState<PanelSummary | null>(null);
   const [name, setName] = useState("");
-  const [power, setPower] = useState("200");
+  const [power, setPower] = useState(String(DEFAULT_PANEL_RATED_POWER_W));
   const [placeError, setPlaceError] = useState<string | null>(null);
 
   const list = panels.data ?? [];
   const placed = list.filter((p) => p.placed);
   const toPlace = list.filter((p) => !p.placed);
   const operator = user?.role === "operator";
+  const loading = panels.isLoading;
+  const noPanel = !loading && !panels.isError && list.length === 0;
+  const router = useRouter();
   const selectedPanel = selected ? (list.find((p) => p.id === selected.id) ?? null) : null;
 
   const locate = () => {
@@ -175,7 +169,7 @@ export default function MapScreen() {
   const openPlacement = (panel: PanelSummary) => {
     setPlacing(panel);
     setName(panel.name === panel.code ? "" : panel.name);
-    setPower("200");
+    setPower(String(DEFAULT_PANEL_RATED_POWER_W));
     locate();
   };
 
@@ -231,6 +225,7 @@ export default function MapScreen() {
   return (
     <Screen
       title="Carte"
+      refreshable
       subtitle={
         list.length
           ? `${list.length} panneaux${toPlace.length ? ` dont ${toPlace.length} à positionner` : ""}`
@@ -242,7 +237,8 @@ export default function MapScreen() {
           value={view}
           onChange={setView}
           options={[
-            { value: "map", label: "Carte" },
+            { value: "map", label: "Plan" },
+            { value: "3d", label: "3D" },
             { value: "list", label: "Liste" },
           ]}
         />
@@ -301,28 +297,70 @@ export default function MapScreen() {
       }
     >
       <OfflineBanner />
+      {operator ? (
+        <Button
+          label="Ajouter un panneau"
+          icon="MapPin"
+          variant="secondary"
+          onPress={() => router.push("/panel/new")}
+          accessibilityHint="Scanne le QR code d'un nouveau panneau et l'enregistre à la position du téléphone"
+        />
+      ) : null}
       {panels.isError ? (
         <Banner tone="critical" title="Panneaux indisponibles" text={panels.error?.message} />
       ) : null}
-      {view === "map" ? (
+      {loading ? (
+        <Text
+          accessibilityLiveRegion="polite"
+          style={[typography.body, { color: colors.inkMuted }]}
+        >
+          Chargement des panneaux…
+        </Text>
+      ) : noPanel ? (
+        <EmptyPanels
+          title="Aucun panneau"
+          text="Aucun panneau n'est enregistré sur ce site. Un panneau apparaît ici dès qu'il publie ses mesures."
+        />
+      ) : view === "map" || view === "3d" ? (
         <>
-          {placed.length ? (
+          {placed.length && view === "3d" ? (
+            <Park3D
+              panels={placed}
+              selectedId={selectedPanel?.id ?? null}
+              onSelect={setSelected}
+              trackerAngle={site.data?.trackerState?.angle}
+              measurement={site.data?.latestMeasurement}
+              peakPowerW={site.data?.peakPowerW}
+              selectedNode={node}
+              onSelectNode={(next) => {
+                setNode(next);
+                setSelectedPanelState(null);
+              }}
+            />
+          ) : placed.length ? (
             <ParkPlan
               panels={placed}
               selectedId={selectedPanel?.id ?? null}
               onSelect={setSelected}
             />
           ) : (
-            <View style={[styles.empty, { backgroundColor: colors.mapGround }]} />
+            <EmptyPanels
+              title="Aucun panneau positionné"
+              text="Les panneaux détectés n'ont pas encore de position. Placez-les depuis la vue Liste."
+            />
           )}
           <Legend panels={list} />
-          {selectedPanel ? (
+          {node && view === "3d" ? (
+            <EnergyCard node={node} measurement={site.data?.latestMeasurement} />
+          ) : selectedPanel ? (
             <SelectedPanel panel={selectedPanel} />
-          ) : (
+          ) : placed.length ? (
             <Text style={[typography.label, { color: colors.inkMuted }]}>
-              Touchez un panneau pour afficher sa production.
+              {view === "3d"
+                ? "Touchez un panneau, la batterie ou le poste réseau pour afficher sa fiche."
+                : "Touchez un panneau pour afficher sa production."}
             </Text>
-          )}
+          ) : null}
         </>
       ) : (
         <>
@@ -398,7 +436,8 @@ const styles = StyleSheet.create({
   detectedPower: { flexShrink: 0 },
   legend: { flexDirection: "row", flexWrap: "wrap", gap: spacing[3] },
   legendItem: { flexDirection: "row", alignItems: "center", gap: 6 },
-  empty: { height: 360, borderRadius: radius.lg },
+  emptyCard: { alignItems: "center", gap: spacing[2], paddingVertical: spacing[6] },
+  center: { textAlign: "center" },
   list: { borderRadius: radius.md, overflow: "hidden" },
   listRow: {
     flexDirection: "row",

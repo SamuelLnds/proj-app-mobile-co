@@ -1,14 +1,28 @@
 import {
   BATTERY_FULL_PCT,
+  CreatePanelRequestSchema,
   CreateSetpointRequestSchema,
+  CreateTrackerCommandRequestSchema,
   DEFAULT_PAGE_LIMIT,
   LOW_PRODUCTION_RATIO,
+  DEVICE_CERT_DEFAULT_TTL_H,
+  ENROLLMENT_PENDING_TTL_MIN,
+  MESSAGE_VERSION,
+  TRACKER_MAX_ANGLE_DEG,
+  TRACKER_STOW_ANGLE_DEG,
+  type AcceptEnrollmentRequest,
   type Alert,
   type AlertPage,
   type AlertsQuery,
   type ControlMode,
   type ControlState,
+  type CreatePanelRequest,
   type CreateSetpointRequest,
+  type CreateTrackerCommandRequest,
+  type Enrollment,
+  type EnrollmentPage,
+  type EnrollmentsQuery,
+  type HealthResponse,
   type LoginRequest,
   type LoginResponse,
   type MeasurementQuery,
@@ -23,6 +37,9 @@ import {
   type SiteDetail,
   type SiteList,
   type SiteMeasurementSeries,
+  type TrackerCommandRecord,
+  type TrackerMode,
+  type TrackerState,
   type UpdatePanelRequest,
   type User,
 } from "@solar/contracts";
@@ -65,7 +82,12 @@ type State = {
   requestedShare: number | null;
   setpoints: SetpointRecord[];
   pending: { setpointId: string; dueAt: number } | null;
+  /** Suiveur des panneaux (bonus #59) : mode appliqué, commandes (la plus récente d'abord). */
+  trackerMode: TrackerMode;
+  trackerCommands: TrackerCommandRecord[];
+  trackerPending: { commandId: string; dueAt: number } | null;
   panels: MockPanel[];
+  enrollments: Enrollment[];
   user: User | null;
 };
 
@@ -100,7 +122,11 @@ export class MockDataSource implements DataSource {
       requestedShare: 70,
       setpoints: initialSetpoints(t),
       pending: null,
+      trackerMode: "tracking",
+      trackerCommands: [],
+      trackerPending: null,
       panels: PANELS.map((p) => ({ ...p })),
+      enrollments: initialEnrollments(t),
       user,
     };
   }
@@ -115,6 +141,11 @@ export class MockDataSource implements DataSource {
 
   onUnauthorized(): void {
     // Les jetons d'exemple n'expirent pas.
+  }
+
+  async getHealth(): Promise<HealthResponse> {
+    // Les données d'exemple n'ont pas de broker : il est toujours disponible.
+    return { status: "ok", database: "up", broker: "up" };
   }
 
   async login(body: LoginRequest): Promise<LoginResponse> {
@@ -186,6 +217,8 @@ export class MockDataSource implements DataSource {
       maxChargePowerW: SITE.maxChargePowerW,
       currentSetpoint: last,
       controlState: this.controlState(t),
+      currentTrackerCommand: this.state.trackerCommands[0] ?? null,
+      trackerState: this.trackerState(t),
       deviceLastSeenAt: iso(offline ? t - 3 * MIN : t - 2000),
     };
   }
@@ -251,6 +284,32 @@ export class MockDataSource implements DataSource {
     return this.panelDetail(panel, this.time());
   }
 
+  async createPanel(siteId: string, body: CreatePanelRequest): Promise<PanelDetail> {
+    await this.request();
+    if (siteId !== SITE.id) throw notFound();
+    this.requireOperator("L'ajout d'un panneau est réservé aux exploitants.");
+    const parsed = CreatePanelRequestSchema.safeParse(body);
+    if (!parsed.success) throw new DataSourceError("INVALID_REQUEST", "Le panneau est invalide.");
+    const { code, name, latitude, longitude, ratedPowerW } = parsed.data;
+    if (this.state.panels.some((p) => p.code === code)) {
+      throw new DataSourceError(
+        "PANEL_CODE_TAKEN",
+        `Un panneau ${code} existe déjà sur ce site. S'il vient d'être détecté, placez-le depuis la liste « à positionner ».`,
+      );
+    }
+    const panel: MockPanel = {
+      id: mockId(3, 500 + this.state.panels.length),
+      code,
+      name: name ?? `Panneau ${code}`,
+      latitude,
+      longitude,
+      ratedPowerW,
+      source: "manual",
+    };
+    this.state.panels.push(panel);
+    return this.panelDetail(panel, this.time());
+  }
+
   async deletePanel(panelId: string): Promise<void> {
     await this.request();
     this.requireOperator();
@@ -288,6 +347,35 @@ export class MockDataSource implements DataSource {
     return record;
   }
 
+  async createTrackerCommand(
+    siteId: string,
+    body: CreateTrackerCommandRequest,
+  ): Promise<TrackerCommandRecord> {
+    await this.request();
+    if (siteId !== SITE.id) throw notFound();
+    const user = this.requireOperator();
+    const parsed = CreateTrackerCommandRequestSchema.safeParse(body);
+    if (!parsed.success) throw new DataSourceError("INVALID_REQUEST", "La commande est invalide.");
+    if (this.state.scenario === "device_offline") {
+      throw new DataSourceError(
+        "DEVICE_OFFLINE",
+        "L'objet du site est hors ligne, la commande d'orientation ne peut pas être envoyée.",
+      );
+    }
+    const t = this.time();
+    const record: TrackerCommandRecord = {
+      id: mockId(6, this.state.trackerCommands.length + 1),
+      mode: parsed.data.mode,
+      status: "sent",
+      author: { id: user.id, name: user.name },
+      createdAt: iso(t),
+      respondedAt: null,
+    };
+    this.state.trackerCommands.unshift(record);
+    this.state.trackerPending = { commandId: record.id, dueAt: t + DEVICE_RESPONSE_MS };
+    return record;
+  }
+
   async listSetpoints(siteId: string, query?: PageQuery): Promise<SetpointPage> {
     await this.request();
     if (siteId !== SITE.id) throw notFound();
@@ -302,6 +390,75 @@ export class MockDataSource implements DataSource {
         (!query?.siteId || a.site.id === query.siteId),
     );
     return paginate(alerts, (a) => a.startedAt, query);
+  }
+
+  async listEnrollments(query?: Partial<EnrollmentsQuery>): Promise<EnrollmentPage> {
+    await this.request();
+    this.requireOperator(DEVICES_OPERATOR_ONLY);
+    this.expireEnrollments();
+    const items = this.state.enrollments
+      .filter((e) => !query?.status || e.status === query.status)
+      .sort((a, b) => b.requestedAt.localeCompare(a.requestedAt));
+    return paginate(items, (e) => e.requestedAt, {
+      limit: query?.limit ?? DEFAULT_PAGE_LIMIT,
+      before: query?.before,
+    });
+  }
+
+  async acceptEnrollment(enrollmentId: string, body: AcceptEnrollmentRequest): Promise<Enrollment> {
+    await this.request();
+    const user = this.requireOperator(DEVICES_OPERATOR_ONLY);
+    this.expireEnrollments();
+    const enrollment = this.findPendingEnrollment(enrollmentId, "acceptée");
+    const t = this.time();
+    // Un seul certificat actif par objet : le précédent est révoqué (D027).
+    for (const other of this.state.enrollments) {
+      if (other.deviceName === enrollment.deviceName && other.status === "active") {
+        Object.assign(other, { status: "revoked", revokedAt: iso(t) });
+      }
+    }
+    Object.assign(enrollment, {
+      status: "active",
+      decidedAt: iso(t),
+      decidedBy: { id: user.id, name: user.name },
+      serialNumber: mockSerial(enrollment.id),
+      certificateExpiresAt: iso(t + (body.ttlHours ?? DEVICE_CERT_DEFAULT_TTL_H) * HOUR),
+    });
+    return { ...enrollment };
+  }
+
+  async rejectEnrollment(enrollmentId: string): Promise<Enrollment> {
+    await this.request();
+    const user = this.requireOperator(DEVICES_OPERATOR_ONLY);
+    this.expireEnrollments();
+    const enrollment = this.findPendingEnrollment(enrollmentId, "refusée");
+    Object.assign(enrollment, {
+      status: "rejected",
+      decidedAt: iso(this.time()),
+      decidedBy: { id: user.id, name: user.name },
+    });
+    return { ...enrollment };
+  }
+
+  async revokeEnrollment(enrollmentId: string): Promise<Enrollment> {
+    await this.request();
+    this.requireOperator(DEVICES_OPERATOR_ONLY);
+    this.expireEnrollments();
+    const enrollment = this.state.enrollments.find((e) => e.id === enrollmentId);
+    if (!enrollment) throw notFound();
+    if (enrollment.status !== "active") {
+      throw new DataSourceError(
+        "INVALID_ENROLLMENT_STATE",
+        "Seul un certificat actif peut être révoqué.",
+      );
+    }
+    Object.assign(enrollment, { status: "revoked", revokedAt: iso(this.time()) });
+    return { ...enrollment };
+  }
+
+  /** Les données d'exemple n'ont pas de flux : l'app garde l'interrogation périodique. */
+  openEventStream(): null {
+    return null;
   }
 
   // --- Simulation -------------------------------------------------------------------------
@@ -320,6 +477,17 @@ export class MockDataSource implements DataSource {
     const t = this.time();
     const pending = this.state.pending;
     if (pending && t >= pending.dueAt) this.respond(pending.setpointId, pending.dueAt);
+    const trackerPending = this.state.trackerPending;
+    if (trackerPending && t >= trackerPending.dueAt) {
+      // L'objet applique la commande et la confirme (diagramme d'états 5.5).
+      this.state.trackerPending = null;
+      const command = this.state.trackerCommands.find((c) => c.id === trackerPending.commandId);
+      if (command) {
+        command.status = "applied";
+        command.respondedAt = iso(trackerPending.dueAt);
+        this.state.trackerMode = command.mode;
+      }
+    }
     if (this.state.scenario === "device_offline") {
       this.state.lastTick = t;
       return;
@@ -367,6 +535,25 @@ export class MockDataSource implements DataSource {
       level: this.state.batteryLevel,
       maxChargePowerW: SITE.maxChargePowerW,
     });
+  }
+
+  /** État du suiveur : à plat en position de sécurité, sinon tourné vers le soleil simulé. */
+  private trackerState(t: number): TrackerState {
+    const noon = this.state.startedAt - HOUR;
+    const sun = ((t - noon) / (7 * HOUR)) * 90;
+    const angle =
+      this.state.trackerMode === "stow"
+        ? TRACKER_STOW_ANGLE_DEG
+        : Math.round(Math.max(-TRACKER_MAX_ANGLE_DEG, Math.min(TRACKER_MAX_ANGLE_DEG, sun)));
+    const last = this.state.trackerCommands.find((c) => c.status === "applied") ?? null;
+    return {
+      v: MESSAGE_VERSION,
+      commandId: last?.id ?? null,
+      mode: this.state.trackerMode,
+      // Math.round(-0,4) vaut -0 : le JSON l'écrirait 0, mais le test d'égalité le distingue.
+      angle: angle === 0 ? 0 : angle,
+      timestamp: iso(t - 2000),
+    };
   }
 
   private controlState(t: number): ControlState {
@@ -548,14 +735,76 @@ export class MockDataSource implements DataSource {
     return panel;
   }
 
-  private requireOperator(): User {
+  private requireOperator(message = "Le pilotage est réservé aux exploitants."): User {
     const user = this.state.user;
     if (!user) throw new DataSourceError("UNAUTHENTICATED", "Session expirée, reconnectez-vous.");
-    if (user.role !== "operator") {
-      throw new DataSourceError("FORBIDDEN", "Le pilotage est réservé aux exploitants.");
-    }
+    if (user.role !== "operator") throw new DataSourceError("FORBIDDEN", message);
     return user;
   }
+
+  /** Comme l'API : demandes en attente et certificats échus passent en `expired`. */
+  private expireEnrollments(): void {
+    const t = iso(this.time());
+    for (const e of this.state.enrollments) {
+      if (e.status === "pending" && e.pendingExpiresAt < t) e.status = "expired";
+      if (e.status === "active" && e.certificateExpiresAt! < t) e.status = "expired";
+    }
+  }
+
+  private findPendingEnrollment(enrollmentId: string, verb: string): Enrollment {
+    const enrollment = this.state.enrollments.find((e) => e.id === enrollmentId);
+    if (!enrollment) throw notFound();
+    if (enrollment.status !== "pending") {
+      throw new DataSourceError(
+        "INVALID_ENROLLMENT_STATE",
+        `Seule une demande en attente peut être ${verb}.`,
+      );
+    }
+    return enrollment;
+  }
+}
+
+const DEVICES_OPERATOR_ONLY = "La gestion des objets est réservée aux exploitants.";
+
+/** Numéro de série d'exemple, dérivé de l'identifiant (32 caractères hexadécimaux). */
+const mockSerial = (id: string) => id.replace(/-/g, "").slice(0, 32);
+
+/**
+ * Demandes d'exemple : l'objet du site a un certificat actif, et une nouvelle demande attend
+ * (remise à zéro de la simulation Wokwi : nouvelle clé, donc nouvelle empreinte).
+ */
+function initialEnrollments(t: number): Enrollment[] {
+  const operator = USERS[0]!;
+  const base = {
+    deviceName: "device-site01",
+    decidedAt: null,
+    decidedBy: null,
+    serialNumber: null,
+    certificateExpiresAt: null,
+    revokedAt: null,
+  };
+  return [
+    {
+      ...base,
+      id: mockId(7, 2),
+      fingerprint: "3fa94c0e7b21d85a6e0f4c93b7d2a1e58c6b0f37d49e2a1c85b7f6e03d9a4c21",
+      status: "pending",
+      requestedAt: iso(t - 2 * MIN),
+      pendingExpiresAt: iso(t - 2 * MIN + ENROLLMENT_PENDING_TTL_MIN * MIN),
+    },
+    {
+      ...base,
+      id: mockId(7, 1),
+      fingerprint: "a81c5e0d94b7f2c6e3a05d8b1f47c92e6d0a3b5f8c1e74d29a6b0e5c3f817d4b",
+      status: "active",
+      requestedAt: iso(t - 3 * HOUR),
+      pendingExpiresAt: iso(t - 3 * HOUR + ENROLLMENT_PENDING_TTL_MIN * MIN),
+      decidedAt: iso(t - 3 * HOUR + 4 * MIN),
+      decidedBy: { id: operator.id, name: operator.name },
+      serialNumber: mockSerial(mockId(7, 1)),
+      certificateExpiresAt: iso(t - 3 * HOUR + 4 * MIN + DEVICE_CERT_DEFAULT_TTL_H * HOUR),
+    },
+  ];
 }
 
 const REJECTION_TEXT = {

@@ -36,6 +36,8 @@ const SITE: SiteDetail = SiteDetailSchema.parse({
   maxChargePowerW: 3000,
   currentSetpoint: null,
   controlState: null,
+  currentTrackerCommand: null,
+  trackerState: null,
   deviceLastSeenAt: "2026-11-23T10:00:01.000Z",
 });
 

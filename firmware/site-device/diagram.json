@@ -16,7 +16,7 @@
       "top": -140,
       "left": -200,
       "attrs": {
-        "lux": "500"
+        "lux": "50000"
       }
     },
     {
@@ -24,7 +24,7 @@
       "id": "pot",
       "top": -150,
       "left": -40,
-      "attrs": {}
+      "attrs": { "value": "179" }
     },
     {
       "type": "wokwi-ds18b20",
@@ -73,6 +73,31 @@
       "left": 120,
       "attrs": {
         "color": "red"
+      }
+    },
+    {
+      "type": "wokwi-servo",
+      "id": "servo",
+      "top": -280,
+      "left": -60,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-photoresistor-sensor",
+      "id": "ldrEast",
+      "top": -290,
+      "left": -330,
+      "attrs": {
+        "lux": "60000"
+      }
+    },
+    {
+      "type": "wokwi-photoresistor-sensor",
+      "id": "ldrWest",
+      "top": -290,
+      "left": 150,
+      "attrs": {
+        "lux": "40000"
       }
     }
   ],
@@ -321,6 +346,60 @@
       "bar:C10",
       "esp:GND.3",
       "black",
+      []
+    ],
+    [
+      "servo:PWM",
+      "esp:14",
+      "orange",
+      []
+    ],
+    [
+      "servo:V+",
+      "esp:5V",
+      "red",
+      []
+    ],
+    [
+      "servo:GND",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "ldrEast:VCC",
+      "esp:3V3",
+      "red",
+      []
+    ],
+    [
+      "ldrEast:GND",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "ldrEast:AO",
+      "esp:VP",
+      "orange",
+      []
+    ],
+    [
+      "ldrWest:VCC",
+      "esp:3V3",
+      "red",
+      []
+    ],
+    [
+      "ldrWest:GND",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "ldrWest:AO",
+      "esp:VN",
+      "orange",
       []
     ]
   ]

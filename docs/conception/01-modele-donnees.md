@@ -37,6 +37,9 @@
 | Consigne | `setpoint` |
 | Part envoyée vers la batterie | `battery share` |
 | État appliqué | `control state` |
+| Suiveur (rotation des panneaux) | `tracker` |
+| Suivi du soleil / position de sécurité | `tracking` / `stow` |
+| Commande d'orientation | `tracker command` |
 | Mode manuel / automatique / restitution | `manual` / `automatic` / `discharge` |
 | Alerte | `alert` |
 | Jeton de notification | `push token` |
@@ -52,8 +55,12 @@ erDiagram
   SITES ||--o{ SITE_MEASUREMENTS : "est mesuré par"
   PANELS ||--o{ PANEL_MEASUREMENTS : "est mesuré par"
   SITES ||--o{ SETPOINTS : "reçoit"
+  SITES ||--o{ TRACKER_COMMANDS : "oriente"
+  USERS ||--o{ TRACKER_COMMANDS : "émet"
   SITES ||--o{ ALERTS : "concerne"
   PANELS |o--o{ ALERTS : "concerne"
+  DEVICES ||--o{ DEVICE_ENROLLMENTS : "demande un certificat"
+  USERS |o--o{ DEVICE_ENROLLMENTS : "décide"
 
   USERS {
     uuid id PK
@@ -141,6 +148,25 @@ erDiagram
     timestamptz started_at
     timestamptz ended_at
   }
+  TRACKER_COMMANDS {
+    uuid id PK
+    uuid site_id FK
+    uuid author_id FK
+    tracker_mode mode
+    tracker_command_status status
+    timestamptz created_at
+    timestamptz responded_at
+  }
+  DEVICE_ENROLLMENTS {
+    uuid id PK
+    uuid device_id FK
+    text fingerprint
+    enrollment_status status
+    text serial_number UK
+    timestamptz pending_expires_at
+    timestamptz certificate_expires_at
+    timestamptz revoked_at
+  }
 ```
 
 ## 3. Énumérations
@@ -157,6 +183,9 @@ erDiagram
 | `alert_type` | `low_production`, `overheating`, `battery_low`, `battery_full`, `setpoint_rejected`, `setpoint_no_response`, `device_offline` | Voir les règles d'alerte dans [02-uml.md](02-uml.md) |
 | `alert_severity` | `info`, `warning`, `critical` | Seules `warning` et `critical` déclenchent un push Expo, sauf l'alerte `setpoint_rejected` ; aucune notification système au premier plan ([D030](../journal/decisions/D030-notifications-push-expo-et-locales.md), [D033](../journal/decisions/D033-regles-envoi-notifications-alerte.md)) |
 | `alert_status` | `active`, `resolved` | Une alerte est résolue automatiquement quand sa condition disparaît |
+| `tracker_mode` | `tracking`, `stow` | Orientation des panneaux : suivi du soleil, ou position de sécurité (à plat) ; bonus #59, [D038](../journal/decisions/D038-rotation-des-panneaux.md) |
+| `tracker_command_status` | `sent`, `applied`, `no_response` | Voir le diagramme d'états dans [02-uml.md](02-uml.md), section 5.5 |
+| `enrollment_status` | `pending`, `active`, `rejected`, `revoked`, `expired` | Cycle de vie d'une demande d'enrôlement et du certificat délivré ([D027](../journal/decisions/D027-certificat-objet-et-enrolement.md), diagramme d'états dans [02-uml.md](02-uml.md)) |
 
 ## 4. Dictionnaire de données
 
@@ -213,6 +242,28 @@ Un même jeton ne peut appartenir qu'à un utilisateur : si un autre utilisateur
 
 Dans le socle, chaque site a exactement un objet. Le modèle autorise plusieurs objets pour la suite (bonus tracker).
 
+### `device_enrollments` (demandes d'enrôlement et certificats des objets)
+
+| Colonne | Type | Null | Défaut | Contraintes | Description |
+|---|---|---|---|---|---|
+| `id` | `uuid` | non | `gen_random_uuid()` | PK | Identifiant |
+| `device_id` | `uuid` | non | | FK → `devices.id`, `ON DELETE CASCADE` | Objet demandé : le nom envoyé par l'objet doit être un `devices.mqtt_client_id` existant |
+| `fingerprint` | `text` | non | | `^[0-9a-f]{64}$` | Empreinte de la clé : SHA-256 de la clé publique de la demande (`SubjectPublicKeyInfo` en DER), en hexadécimal |
+| `csr_pem` | `text` | non | | | Demande de certificat (CSR) reçue, au format PEM : données publiques uniquement |
+| `status` | `enrollment_status` | non | `'pending'` | | État de la demande puis du certificat |
+| `requested_at` | `timestamptz` | non | `now()` | | Réception de la demande |
+| `pending_expires_at` | `timestamptz` | non | | | Fin de validité de la demande en attente (`requested_at` + `ENROLLMENT_PENDING_TTL_MIN`) |
+| `decided_at` | `timestamptz` | oui | | | Acceptation ou refus |
+| `decided_by` | `uuid` | oui | | FK → `users.id`, `ON DELETE SET NULL` | Exploitant qui a accepté ou refusé |
+| `serial_number` | `text` | oui | | unique, `^[0-9a-f]{32}$` | Numéro de série du certificat délivré (hexadécimal) |
+| `certificate_pem` | `text` | oui | | | Certificat signé par l'autorité des objets (public) |
+| `certificate_expires_at` | `timestamptz` | oui | | | Fin de validité du certificat |
+| `revoked_at` | `timestamptz` | oui | | | Révocation ; le numéro de série figure alors dans la liste de révocation |
+
+Contraintes : les trois colonnes du certificat sont toutes renseignées ou toutes vides ; un état `active` ou `revoked` a un certificat ; `revoked_at` est renseigné si et seulement si l'état est `revoked`. **Une seule demande en attente et un seul certificat actif par objet** (index uniques partiels). La clé privée de l'objet n'est jamais reçue ni stockée ; la clé de l'autorité des objets n'est pas en base (fichier réservé à l'API, [D035](../journal/decisions/D035-signature-des-certificats-par-l-api.md)).
+
+La base fait foi : l'ACL des objets et la liste de révocation du broker sont regénérées à partir de cette table (objets `active`, certificats `revoked`).
+
 ### `panels`
 
 | Colonne | Type | Null | Défaut | Contraintes | Description |
@@ -238,7 +289,7 @@ Une ligne toutes les 5 secondes par site, publiée par l'ESP32.
 | Colonne | Type | Null | Contraintes | Description |
 |---|---|---|---|---|
 | `time` | `timestamptz` | non | PK (avec `site_id`) | Date de la mesure |
-| `site_id` | `uuid` | non | PK, FK → `sites.id` | Site mesuré |
+| `site_id` | `uuid` | non | PK, FK → `sites.id`, `ON DELETE CASCADE` | Site mesuré |
 | `irradiance_w_m2` | `real` | non | ≥ 0 | Ensoleillement (W/m²) |
 | `production_w` | `real` | non | ≥ 0 | Production totale du site (W) |
 | `temperature_c` | `real` | non | entre -40 et 125 | Température des panneaux (°C) |
@@ -255,7 +306,7 @@ Une ligne toutes les 10 secondes par panneau, publiée par le simulateur.
 | Colonne | Type | Null | Contraintes | Description |
 |---|---|---|---|---|
 | `time` | `timestamptz` | non | PK (avec `panel_id`) | Date de la mesure |
-| `panel_id` | `uuid` | non | PK, FK → `panels.id` | Panneau mesuré |
+| `panel_id` | `uuid` | non | PK, FK → `panels.id`, `ON DELETE CASCADE` | Panneau mesuré |
 | `production_w` | `real` | non | ≥ 0 | Production du panneau (W) |
 | `temperature_c` | `real` | non | entre -40 et 125 | Température du panneau (°C) |
 
@@ -275,6 +326,20 @@ Une ligne toutes les 10 secondes par panneau, publiée par le simulateur.
 | `responded_at` | `timestamptz` | oui | | | Date de la première réponse de l'objet |
 
 La consigne la plus récente d'un site est la **consigne en vigueur**. Les consignes ne sont jamais modifiées par l'utilisateur : chaque changement crée une nouvelle ligne, ce qui constitue l'historique.
+
+### `tracker_commands` (commandes d'orientation, bonus #59)
+
+| Colonne | Type | Null | Défaut | Contraintes | Description |
+|---|---|---|---|---|---|
+| `id` | `uuid` | non | `gen_random_uuid()` | PK | Identifiant, transmis à l'objet dans le message MQTT |
+| `site_id` | `uuid` | non | | FK → `sites.id`, `ON DELETE CASCADE` | Site dont les panneaux sont orientés |
+| `author_id` | `uuid` | non | | FK → `users.id`, `ON DELETE RESTRICT` | Utilisateur qui a envoyé la commande |
+| `mode` | `tracker_mode` | non | | | Mode demandé |
+| `status` | `tracker_command_status` | non | `'sent'` | | Voir le diagramme d'états |
+| `created_at` | `timestamptz` | non | `now()` | | Date d'envoi |
+| `responded_at` | `timestamptz` | oui | | | Date de la confirmation par l'objet |
+
+La commande la plus récente d'un site est la **commande en vigueur**. Comme pour les consignes, chaque changement crée une ligne. L'angle des panneaux, qui change en continu, n'est pas enregistré en base : l'API garde en mémoire le dernier état publié par l'objet ([D038](../journal/decisions/D038-rotation-des-panneaux.md)).
 
 ### `alerts`
 
@@ -318,13 +383,18 @@ Ces volumes sont faibles pour PostgreSQL et TimescaleDB.
 | `panel_measurements` | PK `(panel_id, time)` | Dernière mesure et historique d'un panneau |
 | `panels` | unique `(site_id, code)` | Résolution d'un topic MQTT vers un panneau |
 | `setpoints` | `(site_id, created_at DESC)` | Consigne en vigueur et historique paginé |
+| `tracker_commands` | `(site_id, created_at DESC)` | Commande en vigueur |
 | `alerts` | `(status, started_at DESC)` | Liste des alertes actives et récentes |
 | `alerts` | unique partiel `(site_id, panel_id, type) NULLS NOT DISTINCT WHERE status = 'active'` | Une seule alerte active par cause |
 | `push_tokens` | `(user_id)` | Envoi des notifications |
+| `device_enrollments` | unique partiel `(device_id) WHERE status = 'pending'` | Une seule demande en attente par objet |
+| `device_enrollments` | unique partiel `(device_id) WHERE status = 'active'` | Un seul certificat actif par objet |
+| `device_enrollments` | `(fingerprint, requested_at DESC)` | Suivi d'une demande par l'objet |
+| `device_enrollments` | `(status, requested_at DESC)` | Liste des demandes dans l'app |
 
 ## 7. Script SQL de référence
 
-Ce script décrit l'état cible. À l'étape 5, il sera traduit en schéma Drizzle et en migrations. Les parties propres à TimescaleDB (`create_hypertable`, `add_retention_policy`) iront dans une migration SQL écrite à la main.
+Ce script décrit l'état cible. Il est traduit dans le schéma Drizzle (`apps/api/src/db/schema.ts`) et les migrations (`apps/api/src/db/migrations/`). Ce que Drizzle ne génère pas est écrit à la main : les fonctions TimescaleDB (`create_hypertable`, `add_retention_policy`, migration `0002_hypertables.sql`) et `NULLS NOT DISTINCT` sur l'index unique des alertes (`0001_schema.sql`).
 
 ```sql
 CREATE EXTENSION IF NOT EXISTS timescaledb;
@@ -344,6 +414,9 @@ CREATE TYPE alert_type AS ENUM (
 );
 CREATE TYPE alert_severity AS ENUM ('info', 'warning', 'critical');
 CREATE TYPE alert_status AS ENUM ('active', 'resolved');
+CREATE TYPE tracker_mode AS ENUM ('tracking', 'stow');
+CREATE TYPE tracker_command_status AS ENUM ('sent', 'applied', 'no_response');
+CREATE TYPE enrollment_status AS ENUM ('pending', 'active', 'rejected', 'revoked', 'expired');
 
 -- Users
 CREATE TABLE users (
@@ -444,6 +517,18 @@ CREATE TABLE setpoints (
 );
 CREATE INDEX setpoints_site_created_idx ON setpoints (site_id, created_at DESC);
 
+-- Panel orientation (bonus #59)
+CREATE TABLE tracker_commands (
+  id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  site_id      uuid NOT NULL REFERENCES sites (id) ON DELETE CASCADE,
+  author_id    uuid NOT NULL REFERENCES users (id) ON DELETE RESTRICT,
+  mode         tracker_mode NOT NULL,
+  status       tracker_command_status NOT NULL DEFAULT 'sent',
+  created_at   timestamptz NOT NULL DEFAULT now(),
+  responded_at timestamptz
+);
+CREATE INDEX tracker_commands_site_created_idx ON tracker_commands (site_id, created_at DESC);
+
 -- Alerts
 CREATE TABLE alerts (
   id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -461,6 +546,34 @@ CREATE INDEX alerts_status_started_idx ON alerts (status, started_at DESC);
 CREATE UNIQUE INDEX alerts_active_unique_idx
   ON alerts (site_id, panel_id, type) NULLS NOT DISTINCT
   WHERE status = 'active';
+
+CREATE TABLE device_enrollments (
+  id                     uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  device_id              uuid NOT NULL REFERENCES devices (id) ON DELETE CASCADE,
+  fingerprint            text NOT NULL CHECK (fingerprint ~ '^[0-9a-f]{64}$'),
+  csr_pem                text NOT NULL,
+  status                 enrollment_status NOT NULL DEFAULT 'pending',
+  requested_at           timestamptz NOT NULL DEFAULT now(),
+  pending_expires_at     timestamptz NOT NULL,
+  decided_at             timestamptz,
+  decided_by             uuid REFERENCES users (id) ON DELETE SET NULL,
+  serial_number          text UNIQUE CHECK (serial_number ~ '^[0-9a-f]{32}$'),
+  certificate_pem        text,
+  certificate_expires_at timestamptz,
+  revoked_at             timestamptz,
+  CHECK ((serial_number IS NULL) = (certificate_pem IS NULL)
+     AND (certificate_pem IS NULL) = (certificate_expires_at IS NULL)),
+  CHECK (status NOT IN ('active', 'revoked') OR serial_number IS NOT NULL),
+  CHECK ((status = 'revoked') = (revoked_at IS NOT NULL))
+);
+CREATE UNIQUE INDEX device_enrollments_pending_unique_idx
+  ON device_enrollments (device_id) WHERE status = 'pending';
+CREATE UNIQUE INDEX device_enrollments_active_unique_idx
+  ON device_enrollments (device_id) WHERE status = 'active';
+CREATE INDEX device_enrollments_fingerprint_idx
+  ON device_enrollments (fingerprint, requested_at DESC);
+CREATE INDEX device_enrollments_status_idx
+  ON device_enrollments (status, requested_at DESC);
 ```
 
 ## 8. Données de démonstration
@@ -469,7 +582,7 @@ Insérées par un script de *seed* (étape 5), à partir du fichier versionné `
 
 | Donnée | Valeur |
 |---|---|
-| Site | `code` = `SITE01`, `name` = « Parc solaire de démonstration », latitude 47.2500, longitude -1.5500 |
+| Site | `code` = `SITE01`, `name` = « Parc solaire de démonstration », latitude 47.4727, longitude -0.6028 (près du lieu de la soutenance, pour ajouter un panneau sur place) |
 | Paramètres du site | `peak_power_w` = 4 000, `battery_capacity_wh` = 10 000, `max_charge_power_w` = 3 000, `production_factor` = 4.0 |
 | Objet | `mqtt_client_id` = `device-site01` |
 | Panneaux | 20 panneaux `P01` à `P20`, 4 rangées (A à D) de 5, espacés d'environ 10 m, `rated_power_w` = 200 |

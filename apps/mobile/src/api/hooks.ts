@@ -1,8 +1,13 @@
 import {
+  type AcceptEnrollmentRequest,
   DEFAULT_PAGE_LIMIT,
+  MAX_PAGE_LIMIT,
   SITE_MEASUREMENT_PERIOD_S,
   type AlertStatus,
+  type CreatePanelRequest,
   type CreateSetpointRequest,
+  type CreateTrackerCommandRequest,
+  type EnrollmentPage,
   type MeasurementInterval,
   type UpdatePanelRequest,
 } from "@solar/contracts";
@@ -11,6 +16,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tansta
 import { dataSource, DataSourceError } from "../data";
 import { readResponse, saveResponse } from "../storage";
 import { setLastSync } from "./last-sync";
+import { liveInterval } from "./live";
 
 /** Rafraîchissement des écrans visibles : au rythme des mesures du site. */
 const REFRESH_MS = SITE_MEASUREMENT_PERIOD_S * 1000;
@@ -46,6 +52,7 @@ export const queryKeys = {
   // Hors de la branche `sites` : une page de l'historique ne doit jamais être rechargée seule.
   setpoints: (siteId: string) => ["setpoints", siteId] as const,
   alerts: (status?: AlertStatus) => ["alerts", status ?? "all"] as const,
+  enrollments: ["enrollments"] as const,
 };
 
 /**
@@ -92,10 +99,15 @@ export function useSite(siteId: string | undefined) {
     queryFn: () => withLocalCopy(queryKeys.site(siteId ?? ""), () => dataSource.getSite(siteId!)),
     enabled: !!siteId,
     refetchInterval: (query) => {
-      const current = query.state.data?.currentSetpoint;
-      const waiting =
-        current?.status === "sent" && Date.now() - Date.parse(current.createdAt) < PENDING_MAX_MS;
-      return waiting ? PENDING_REFRESH_MS : REFRESH_MS;
+      // Consigne ou commande d'orientation en attente de l'objet : relecture rapprochée.
+      const waiting = [
+        query.state.data?.currentSetpoint,
+        query.state.data?.currentTrackerCommand,
+      ].some(
+        (current) =>
+          current?.status === "sent" && Date.now() - Date.parse(current.createdAt) < PENDING_MAX_MS,
+      );
+      return waiting ? PENDING_REFRESH_MS : liveInterval(REFRESH_MS);
     },
   });
 }
@@ -108,7 +120,7 @@ export function useSiteMeasurements(siteId: string | undefined, period: Period) 
         dataSource.getSiteMeasurements(siteId!, measurementQuery(period)),
       ),
     enabled: !!siteId,
-    refetchInterval: REFRESH_MS * 6,
+    refetchInterval: () => liveInterval(REFRESH_MS * 6),
   });
 }
 
@@ -118,7 +130,7 @@ export function usePanels(siteId: string | undefined) {
     queryFn: () =>
       withLocalCopy(queryKeys.panels(siteId ?? ""), () => dataSource.listPanels(siteId!)),
     enabled: !!siteId,
-    refetchInterval: REFRESH_MS * 2,
+    refetchInterval: () => liveInterval(REFRESH_MS * 2),
   });
 }
 
@@ -126,7 +138,7 @@ export function usePanel(panelId: string) {
   return useQuery({
     queryKey: queryKeys.panel(panelId),
     queryFn: () => withLocalCopy(queryKeys.panel(panelId), () => dataSource.getPanel(panelId)),
-    refetchInterval: REFRESH_MS * 2,
+    refetchInterval: () => liveInterval(REFRESH_MS * 2),
   });
 }
 
@@ -172,8 +184,67 @@ export function useAlerts(status?: AlertStatus, options?: { enabled?: boolean })
       withLocalCopy(queryKeys.alerts(status), () =>
         dataSource.listAlerts(status ? { status, limit: 50 } : { limit: 50 }),
       ),
-    refetchInterval: REFRESH_MS,
+    refetchInterval: () => liveInterval(REFRESH_MS),
   });
+}
+
+/**
+ * Demandes en attente et objets actifs, obtenus par deux requêtes filtrées par statut : la liste
+ * est triée par date décroissante, un objet actif disparaîtrait de la première page après de
+ * nombreuses demandes plus récentes (le simulateur en crée une à chaque redémarrage).
+ */
+export async function fetchOpenEnrollments(): Promise<EnrollmentPage> {
+  const [pending, active] = await Promise.all([
+    dataSource.listEnrollments({ status: "pending", limit: MAX_PAGE_LIMIT }),
+    dataSource.listEnrollments({ status: "active", limit: MAX_PAGE_LIMIT }),
+  ]);
+  const byId = new Map([...pending.items, ...active.items].map((e) => [e.id, e]));
+  const items = [...byId.values()].sort((a, b) => b.requestedAt.localeCompare(a.requestedAt));
+  return { items, next: null };
+}
+
+/**
+ * Demandes d'enrôlement et certificats des objets (exploitant seulement : la route renvoie 403 à
+ * un lecteur). Pas de copie locale : les décisions demandent le réseau, et une demande en
+ * attente expire en 30 min.
+ */
+export function useEnrollments(options?: { enabled?: boolean }) {
+  return useQuery({
+    enabled: options?.enabled ?? true,
+    queryKey: queryKeys.enrollments,
+    queryFn: fetchOpenEnrollments,
+    refetchInterval: () => liveInterval(REFRESH_MS),
+  });
+}
+
+function useEnrollmentDecision<T>(decide: (variables: T) => Promise<unknown>) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: decide,
+    // Même en cas d'erreur (broker non rechargé, demande expirée) : la liste est relue, et l'état
+    // du site aussi, pour que l'objet passe « en ligne » ou « hors ligne » sans attendre (#127).
+    onSettled: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: queryKeys.enrollments }),
+        client.invalidateQueries({
+          predicate: (query) => query.queryKey[0] === "sites" && query.queryKey.length <= 2,
+        }),
+      ]),
+  });
+}
+
+export function useAcceptEnrollment() {
+  return useEnrollmentDecision(({ id, body }: { id: string; body: AcceptEnrollmentRequest }) =>
+    dataSource.acceptEnrollment(id, body),
+  );
+}
+
+export function useRejectEnrollment() {
+  return useEnrollmentDecision((id: string) => dataSource.rejectEnrollment(id));
+}
+
+export function useRevokeEnrollment() {
+  return useEnrollmentDecision((id: string) => dataSource.revokeEnrollment(id));
 }
 
 export function useCreateSetpoint(siteId: string | undefined) {
@@ -184,6 +255,29 @@ export function useCreateSetpoint(siteId: string | undefined) {
       void client.invalidateQueries({ queryKey: ["sites"] });
       void client.resetQueries({ queryKey: ["setpoints"] });
       void client.invalidateQueries({ queryKey: ["alerts"] });
+    },
+  });
+}
+
+/** Commande d'orientation des panneaux (bonus #59). */
+export function useCreateTrackerCommand(siteId: string | undefined) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: CreateTrackerCommandRequest) =>
+      dataSource.createTrackerCommand(siteId!, body),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ["sites"] });
+    },
+  });
+}
+
+export function useCreatePanel(siteId: string | undefined) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: CreatePanelRequest) => dataSource.createPanel(siteId!, body),
+    onSuccess: (panel) => {
+      client.setQueryData(queryKeys.panel(panel.id), panel);
+      if (siteId) void client.invalidateQueries({ queryKey: queryKeys.panels(siteId) });
     },
   });
 }

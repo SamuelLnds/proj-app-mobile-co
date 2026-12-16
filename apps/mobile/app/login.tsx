@@ -20,24 +20,47 @@ import {
   MockDataSource,
   type MockScenario,
 } from "../src/data";
-import { Icon, radius, spacing, typography, useTheme } from "../src/theme";
+import { Icon, spacing, typography, useTheme } from "../src/theme";
 
-/** Marque de l'app : les trois flux de la charte (soleil, batterie, réseau). */
+/**
+ * Géométrie du logo dans la grille 100 de la charte (section « Logo ») : un grand bloc de
+ * production qui se partage entre la batterie et le réseau. Même tracé que `assets/brand/logo.svg`.
+ */
+const MARK_BLOCKS = [
+  { x: 10, y: 14, w: 34, h: 72, r: 8, token: "sun" },
+  { x: 52, y: 14, w: 17, h: 32, r: 5, token: "primary" },
+  { x: 73, y: 14, w: 17, h: 32, r: 5, token: "primary" },
+  { x: 52, y: 54, w: 17, h: 32, r: 5, token: "grid" },
+  { x: 73, y: 54, w: 17, h: 32, r: 5, token: "grid" },
+] as const;
+
+/** Côté du logo à l'écran, en px (la grille de 100 est ramenée à cette taille). */
+const MARK_SIZE = 64;
+
+/** Logo décoratif, à côté du nom de l'app : masqué au lecteur d'écran. */
 function BrandMark() {
   const { colors } = useTheme();
+  const unit = MARK_SIZE / 100;
   return (
     <View
-      style={styles.mark}
+      style={{ width: MARK_SIZE, height: MARK_SIZE }}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >
-      <View style={[styles.markSun, { backgroundColor: colors.sun }]} />
-      <View style={styles.markGrid}>
-        <View style={[styles.markCell, { backgroundColor: colors.primary }]} />
-        <View style={[styles.markCell, { backgroundColor: colors.primary }]} />
-        <View style={[styles.markCell, { backgroundColor: colors.grid }]} />
-        <View style={[styles.markCell, { backgroundColor: colors.grid }]} />
-      </View>
+      {MARK_BLOCKS.map((b, i) => (
+        <View
+          key={i}
+          style={{
+            position: "absolute",
+            left: b.x * unit,
+            top: b.y * unit,
+            width: b.w * unit,
+            height: b.h * unit,
+            borderRadius: b.r * unit,
+            backgroundColor: colors[b.token],
+          }}
+        />
+      ))}
     </View>
   );
 }
@@ -182,10 +205,6 @@ const styles = StyleSheet.create({
   content: { padding: spacing[6], paddingTop: spacing[8] * 2, gap: spacing[8] },
   brand: { gap: spacing[3] },
   appName: { ...typography.title, fontSize: 40, lineHeight: 42 },
-  mark: { flexDirection: "row", gap: 6 },
-  markSun: { width: 28, height: 40, borderRadius: radius.sm },
-  markGrid: { width: 30, height: 40, flexDirection: "row", flexWrap: "wrap", gap: 4 },
-  markCell: { width: 12, height: 18, borderRadius: 3 },
   form: { gap: spacing[4] },
   hint: { flexDirection: "row", gap: spacing[2] },
   scenarios: { borderTopWidth: 1, paddingTop: spacing[4], gap: spacing[2] },

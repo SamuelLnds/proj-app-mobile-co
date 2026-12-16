@@ -4,8 +4,9 @@ import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 
-import { QueryProvider } from "../src/api";
+import { LiveUpdates, QueryProvider } from "../src/api";
 import { AuthProvider } from "../src/auth/AuthProvider";
+import { AlertBanner } from "../src/notifications/AlertBanner";
 import { NotificationEffects } from "../src/notifications/NotificationEffects";
 import { appFonts, ThemeProvider, useTheme } from "../src/theme";
 
@@ -26,6 +27,8 @@ function ThemedStack() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="login" />
         <Stack.Screen name="panel/[id]" />
+        <Stack.Screen name="panel/new" />
+        <Stack.Screen name="devices" />
       </Stack>
     </>
   );
@@ -46,6 +49,8 @@ export default function RootLayout() {
       <AuthProvider>
         <ThemeProvider>
           <ThemedStack />
+          <AlertBanner />
+          <LiveUpdates />
           <NotificationEffects />
         </ThemeProvider>
       </AuthProvider>

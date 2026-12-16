@@ -65,3 +65,11 @@ Ce dossier trace **les études menées, les comparaisons, les choix et leur just
 | [D032](decisions/D032-analyseur-json-minimal-du-firmware.md) | Analyseur JSON minimal dans le firmware, à la place d'ArduinoJson | 2026-11-26 | Acceptée |
 | [D033](decisions/D033-regles-envoi-notifications-alerte.md) | Règles d'envoi des notifications d'alerte : aucune au premier plan, pas de push pour une consigne refusée | 2026-11-26 | Acceptée |
 | [D034](decisions/D034-alertes-lues-par-telephone.md) | Alertes lues : état propre à chaque téléphone | 2026-11-26 | Acceptée |
+| [D035](decisions/D035-signature-des-certificats-par-l-api.md) | Signature des certificats des objets par l'API (`@peculiar/x509`), base de données comme référence, seconde demande refusée | 2026-11-27 | Acceptée |
+| [D036](decisions/D036-suppression-compte-par-anonymisation.md) | Suppression d'un compte par anonymisation, pour garder l'auteur des consignes | 2026-11-27 | Acceptée |
+| [D037](decisions/D037-flux-evenements-sse.md) | Flux temps réel par Server-Sent Events, qui signale les changements à l'app (bonus #60) | 2026-11-27 | Acceptée |
+| [D038](decisions/D038-rotation-des-panneaux.md) | Rotation des panneaux : un suiveur d'un axe sur l'objet du site, commande d'orientation séparée de la consigne (bonus #59) | 2026-11-27 | Proposée |
+| [D039](decisions/D039-controle-du-certificat-sur-evenement.md) | Contrôle du certificat de l'objet : sur événement (refus du broker), avec un contrôle de secours toutes les heures au lieu de 30 s | 2026-12-15 | Acceptée |
+| [D040](decisions/D040-connexion-https-conservee-et-certificat-rsa.md) | Enrôlement : connexion HTTPS conservée entre les requêtes et certificat RSA sur Caddy, pour supprimer les poignées de main TLS répétées | 2026-12-16 | Acceptée |
+| [D041](decisions/D041-production-par-ensoleillement.md) | Production du site et des panneaux pilotée par l'ensoleillement ; le potentiomètre devient les pertes du site (0 à 80 %), les panneaux suivent la part du site | 2026-12-16 | Acceptée |
+| [D042](decisions/D042-logo-repartition.md) | Logo « Répartition » : un bloc de production partagé entre batterie et réseau, pour l'icône et l'écran de démarrage | 2026-12-16 | Acceptée |

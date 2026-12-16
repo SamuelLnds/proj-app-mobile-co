@@ -1,9 +1,16 @@
 import {
   ErrorResponseSchema,
   ROUTES,
+  type AcceptEnrollmentRequest,
   type AlertPage,
   type AlertsQuery,
+  type CreatePanelRequest,
   type CreateSetpointRequest,
+  type CreateTrackerCommandRequest,
+  type Enrollment,
+  type EnrollmentPage,
+  type EnrollmentsQuery,
+  type HealthResponse,
   type LoginRequest,
   type LoginResponse,
   type MeasurementQuery,
@@ -14,12 +21,14 @@ import {
   type RegisterPushTokenRequest,
   type SetpointPage,
   type SetpointRecord,
+  type TrackerCommandRecord,
   type SiteDetail,
   type SiteList,
   type SiteMeasurementSeries,
   type UpdatePanelRequest,
 } from "@solar/contracts";
 import { DataSourceError, type DataSource } from "../DataSource";
+import { openEventStream, type EventStreamHandlers } from "./event-stream";
 
 type Method = "GET" | "POST" | "PATCH" | "DELETE";
 type Query = Record<string, string | number | undefined>;
@@ -103,6 +112,10 @@ export class ApiDataSource implements DataSource {
     return result.data;
   }
 
+  getHealth(): Promise<HealthResponse> {
+    return this.request("GET", ROUTES.health);
+  }
+
   login(body: LoginRequest): Promise<LoginResponse> {
     return this.request("POST", ROUTES.login, { body });
   }
@@ -143,6 +156,10 @@ export class ApiDataSource implements DataSource {
     return this.request("PATCH", ROUTES.updatePanel, { params: { id: panelId }, body });
   }
 
+  createPanel(siteId: string, body: CreatePanelRequest): Promise<PanelDetail> {
+    return this.request("POST", ROUTES.createPanel, { params: { id: siteId }, body });
+  }
+
   deletePanel(panelId: string): Promise<void> {
     return this.request("DELETE", ROUTES.deletePanel, { params: { id: panelId } });
   }
@@ -151,11 +168,47 @@ export class ApiDataSource implements DataSource {
     return this.request("POST", ROUTES.createSetpoint, { params: { id: siteId }, body });
   }
 
+  createTrackerCommand(
+    siteId: string,
+    body: CreateTrackerCommandRequest,
+  ): Promise<TrackerCommandRecord> {
+    return this.request("POST", ROUTES.createTrackerCommand, { params: { id: siteId }, body });
+  }
+
   listSetpoints(siteId: string, query?: PageQuery): Promise<SetpointPage> {
     return this.request("GET", ROUTES.listSetpoints, { params: { id: siteId }, query });
   }
 
   listAlerts(query?: AlertsQuery): Promise<AlertPage> {
     return this.request("GET", ROUTES.listAlerts, { query });
+  }
+
+  listEnrollments(query?: Partial<EnrollmentsQuery>): Promise<EnrollmentPage> {
+    return this.request("GET", ROUTES.listEnrollments, { query });
+  }
+
+  acceptEnrollment(enrollmentId: string, body: AcceptEnrollmentRequest): Promise<Enrollment> {
+    return this.request("POST", ROUTES.acceptEnrollment, { params: { id: enrollmentId }, body });
+  }
+
+  rejectEnrollment(enrollmentId: string): Promise<Enrollment> {
+    return this.request("POST", ROUTES.rejectEnrollment, { params: { id: enrollmentId } });
+  }
+
+  revokeEnrollment(enrollmentId: string): Promise<Enrollment> {
+    return this.request("POST", ROUTES.revokeEnrollment, { params: { id: enrollmentId } });
+  }
+
+  openEventStream(handlers: EventStreamHandlers): (() => void) | null {
+    if (!this.token) return null;
+    const url = `${this.baseUrl.replace(/\/$/, "")}${ROUTES.events.path.replace(/^\/v1/, "")}`;
+    return openEventStream(url, this.token, {
+      ...handlers,
+      onClose: (reason) => {
+        // Jeton refusé : même traitement qu'une requête REST (fin de session).
+        if (reason.includes("401")) this.unauthorizedListener?.();
+        handlers.onClose(reason);
+      },
+    });
   }
 }

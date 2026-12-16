@@ -89,31 +89,33 @@ Copy-Item apps/mobile/.env.example apps/mobile/.env
 
 Variables à remplir, fichier par fichier. **Les mots de passe doivent se correspondre d'un fichier à l'autre.** `pnpm mqtt:setup` refuse la valeur `change-me`.
 
-| Fichier                | Variable                                         | À mettre                                                                                                      |
-| ---------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
-| `infra/.env`           | `POSTGRES_USER`, `POSTGRES_DB`                   | Laisser `solar`                                                                                               |
-|                        | `POSTGRES_PASSWORD`                              | Un mot de passe (repris dans `DATABASE_URL` de l'API)                                                         |
-|                        | `DB_PORT`                                        | `5432` (mettre `5433` si un PostgreSQL local occupe déjà 5432, et le reporter dans `DATABASE_URL`)            |
-|                        | `MQTT_API_PASSWORD`                              | Mot de passe du client MQTT `api` (repris dans `MQTT_PASSWORD` de l'API)                                      |
-|                        | `MQTT_SIMULATOR_PASSWORD`                        | Mot de passe du client `simulator` (repris dans `MQTT_PASSWORD` du simulateur)                                |
-|                        | `MQTT_DEVICE_PASSWORD`                           | Mot de passe du client `device-site01` (repris par `pnpm firmware:secrets` dans `secrets.h`)                  |
-|                        | `MQTT_TLS_HOSTS`                                 | `localhost,bore.pub` (noms valables dans le certificat TLS du broker ; `bore.pub` est nécessaire pour Wokwi)  |
-|                        | `MQTT_PORT`, `MQTTS_PORT`                        | `1883` et `8883`                                                                                              |
-| `apps/api/.env`        | `DATABASE_URL`                                   | `postgres://solar:<POSTGRES_PASSWORD>@localhost:<DB_PORT>/solar`                                              |
-|                        | `JWT_SECRET`                                     | Au moins 32 caractères aléatoires                                                                             |
-|                        | `MQTT_URL`                                       | `mqtt://127.0.0.1:1883` (`127.0.0.1` et non `localhost`, qui désigne d'abord `::1` sous Windows)              |
-|                        | `MQTT_USERNAME` / `MQTT_PASSWORD`                | `api` / la valeur de `MQTT_API_PASSWORD`                                                                      |
-|                        | `SEED_OPERATOR_PASSWORD`, `SEED_VIEWER_PASSWORD` | Mots de passe des comptes de démonstration (8 caractères au moins)                                            |
-|                        | `EXPO_ACCESS_TOKEN`                              | Facultatif (jeton du compte Expo, renforce l'envoi des push) ; laisser vide sinon                             |
-|                        | `NODE_ENV`, `PORT`, `LOG_LEVEL`                  | `development`, `3000`, `info`                                                                                 |
-| `tools/simulator/.env` | `MQTT_URL`                                       | `mqtt://127.0.0.1:1883`                                                                                       |
-|                        | `MQTT_USERNAME` / `MQTT_PASSWORD`                | `simulator` / la valeur de `MQTT_SIMULATOR_PASSWORD`                                                          |
-|                        | `SITE_CODE`                                      | `SITE01`                                                                                                      |
-|                        | `SIMULATE_DEVICE`                                | `false` si l'objet est l'ESP32 de Wokwi (**jamais `true` en même temps que Wokwi**), `true` pour s'en passer  |
-|                        | `FAULTY_PANELS`, `EXTRA_PANELS`                  | Facultatifs : panneaux dégradés (ex. `P07,P12`), panneaux absents du seed (ex. `P21`, détection automatique)  |
-| `apps/mobile/.env`     | `EXPO_PUBLIC_DATA_SOURCE`                        | **`api`** pour utiliser l'API réelle (la valeur par défaut `mock` affiche des données d'exemple sans serveur) |
-|                        | `EXPO_PUBLIC_API_URL`                            | `http://localhost:3000/v1` (téléphone en USB, voir §3) ; sinon voir « sans câble »                            |
-|                        | `EXPO_PUBLIC_MOCK_SCENARIO`                      | Source `mock` seulement : `normal`, `device_offline`, `battery_full`, `no_alerts`, `phone_offline`            |
+| Fichier                | Variable                                                                                   | À mettre                                                                                                                                                                                                                                                                                                                    |
+| ---------------------- | ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `infra/.env`           | `POSTGRES_USER`, `POSTGRES_DB`                                                             | Laisser `solar`                                                                                                                                                                                                                                                                                                             |
+|                        | `POSTGRES_PASSWORD`                                                                        | Un mot de passe (repris dans `DATABASE_URL` de l'API)                                                                                                                                                                                                                                                                       |
+|                        | `DB_PORT`                                                                                  | `5432` (mettre `5433` si un PostgreSQL local occupe déjà 5432, et le reporter dans `DATABASE_URL`)                                                                                                                                                                                                                          |
+|                        | `MQTT_API_PASSWORD`                                                                        | Mot de passe du client MQTT `api` (repris dans `MQTT_PASSWORD` de l'API)                                                                                                                                                                                                                                                    |
+|                        | `MQTT_SIMULATOR_PASSWORD`                                                                  | Mot de passe du client `simulator` (repris dans `MQTT_PASSWORD` du simulateur)                                                                                                                                                                                                                                              |
+|                        | `MQTT_TLS_HOSTS`                                                                           | `localhost,bore.pub` (noms valables dans le certificat TLS du broker ; `bore.pub` est nécessaire pour Wokwi)                                                                                                                                                                                                                |
+|                        | `MQTT_PORT`, `MQTTS_PORT`                                                                  | `1883` et `8883`                                                                                                                                                                                                                                                                                                            |
+| `apps/api/.env`        | `DATABASE_URL`                                                                             | `postgres://solar:<POSTGRES_PASSWORD>@localhost:<DB_PORT>/solar`                                                                                                                                                                                                                                                            |
+|                        | `JWT_SECRET`                                                                               | Au moins 32 caractères aléatoires                                                                                                                                                                                                                                                                                           |
+|                        | `MQTT_URL`                                                                                 | `mqtt://127.0.0.1:1883` (`127.0.0.1` et non `localhost`, qui désigne d'abord `::1` sous Windows)                                                                                                                                                                                                                            |
+|                        | `MQTT_USERNAME` / `MQTT_PASSWORD`                                                          | `api` / la valeur de `MQTT_API_PASSWORD`                                                                                                                                                                                                                                                                                    |
+|                        | `SEED_OPERATOR_PASSWORD`, `SEED_VIEWER_PASSWORD`                                           | Mots de passe des comptes de démonstration (8 caractères au moins)                                                                                                                                                                                                                                                          |
+|                        | `EXPO_ACCESS_TOKEN`                                                                        | Facultatif (jeton du compte Expo, renforce l'envoi des push) ; laisser vide sinon                                                                                                                                                                                                                                           |
+|                        | `NODE_ENV`, `PORT`, `LOG_LEVEL`                                                            | `development`, `3000`, `info`                                                                                                                                                                                                                                                                                               |
+|                        | `TRUST_PROXY`                                                                              | `false` en développement ; `true` derrière Caddy sur le VPS (adresse du client lue dans `X-Forwarded-For`, [D028](docs/journal/decisions/D028-hebergement-vps.md))                                                                                                                                                          |
+|                        | `DEVICE_CA_CERT_PATH`, `DEVICE_CA_KEY_PATH`, `BROKER_DEVICES_DIR`, `BROKER_RELOAD_COMMAND` | Laisser vides : valeurs par défaut du développement (autorité des objets de `pnpm mqtt:setup`, rechargement du broker par Docker, [D035](docs/journal/decisions/D035-signature-des-certificats-par-l-api.md))                                                                                                               |
+| `tools/simulator/.env` | `MQTT_URL`                                                                                 | `mqtt://127.0.0.1:1883`                                                                                                                                                                                                                                                                                                     |
+|                        | `MQTT_USERNAME` / `MQTT_PASSWORD`                                                          | `simulator` / la valeur de `MQTT_SIMULATOR_PASSWORD`                                                                                                                                                                                                                                                                        |
+|                        | `SITE_CODE`                                                                                | `SITE01`                                                                                                                                                                                                                                                                                                                    |
+|                        | `SIMULATE_DEVICE`                                                                          | `false` si l'objet est l'ESP32 de Wokwi (**jamais `true` en même temps que Wokwi**), `true` pour s'en passer                                                                                                                                                                                                                |
+|                        | `DEVICE_NAME`, `API_URL`, `DEVICE_MQTT_URL`, `BROKER_CA_PATH`                              | Laisser vides (mode objet : enrôlement auprès de l'API locale puis TLS mutuel sur `localhost:8883`). Avec `SIMULATE_DEVICE=true`, le simulateur affiche son empreinte et attend que la demande soit acceptée dans l'app (écran **Objets**) : l'API doit tourner. Chaque redémarrage du simulateur fait une nouvelle demande |
+|                        | `FAULTY_PANELS`, `EXTRA_PANELS`                                                            | Facultatifs : panneaux dégradés (ex. `P07,P12`), panneaux absents du seed (ex. `P21`, détection automatique)                                                                                                                                                                                                                |
+| `apps/mobile/.env`     | `EXPO_PUBLIC_DATA_SOURCE`                                                                  | **`api`** pour utiliser l'API réelle (la valeur par défaut `mock` affiche des données d'exemple sans serveur)                                                                                                                                                                                                               |
+|                        | `EXPO_PUBLIC_API_URL`                                                                      | `http://localhost:3000/v1` (téléphone en USB, voir §3) ; sinon voir « sans câble »                                                                                                                                                                                                                                          |
+|                        | `EXPO_PUBLIC_MOCK_SCENARIO`                                                                | Source `mock` seulement : `normal`, `device_offline`, `battery_full`, `no_alerts`, `phone_offline`                                                                                                                                                                                                                          |
 
 Les variables `EXPO_PUBLIC_*` sont lues quand Metro construit le bundle : après une modification, relancer Metro avec `--clear`.
 
@@ -123,11 +125,35 @@ Les variables `EXPO_PUBLIC_*` sont lues quand Metro construit le bundle : après
 pnpm mqtt:setup
 ```
 
-Génère, dans `infra/mosquitto/generated/` (ignoré par Git), le fichier de mots de passe haché, l'autorité de certification du projet (`ca.crt`, créée une seule fois) et le certificat du serveur valable pour les noms de `MQTT_TLS_HOSTS`. Docker doit tourner (OpenSSL et `mosquitto_passwd` s'exécutent dans des conteneurs). À relancer pour changer un mot de passe ou un nom d'hôte, puis recréer le broker :
+Génère, tout étant ignoré par Git :
+
+- dans `infra/mosquitto/generated/` : le fichier de mots de passe haché des clients `api` et `simulator`, l'autorité de certification du serveur (`ca.crt`, créée une seule fois), le certificat du serveur valable pour les noms de `MQTT_TLS_HOSTS`, et le certificat public de l'**autorité des objets** (`devices-ca.crt`) ;
+- dans `infra/mosquitto/device-ca/` : la **clé de l'autorité des objets** (créée une seule fois) et sa base OpenSSL. Ce dossier n'est jamais monté dans le broker : seule l'API s'en servira pour signer le certificat d'un objet accepté ([D027](docs/journal/decisions/D027-certificat-objet-et-enrolement.md)). C'est le secret le plus sensible du projet : ne jamais le copier ni le partager ;
+- dans `infra/mosquitto/devices/` : l'ACL des objets (vide : aucun droit par défaut) et la liste de révocation (vide). L'API les réécrira à l'acceptation et à la révocation d'un objet.
+
+Docker doit tourner (OpenSSL et `mosquitto_passwd` s'exécutent dans des conteneurs). À relancer pour changer un mot de passe ou un nom d'hôte, puis recréer le broker :
 
 ```powershell
 docker compose -f infra/docker-compose.yml up -d --force-recreate mqtt
 ```
+
+L'écoute locale 1883 accepte `api` et `simulator` par mot de passe. L'écoute exposée 8883 n'accepte que des objets porteurs d'un certificat signé par l'autorité des objets, non expiré et non révoqué ; le nom commun du certificat (`device-site01`) sert d'identifiant MQTT. L'objet n'a plus de mot de passe.
+
+Après une modification de `infra/mosquitto/devices/` (ACL ou liste de révocation), le broker relit les deux fichiers sans redémarrer ni couper les autres clients :
+
+```powershell
+pnpm mqtt:reload
+```
+
+Révoquer un objet consiste à retirer son entrée de l'ACL (ses publications sont refusées aussitôt, même sur une connexion déjà ouverte) et à ajouter son certificat à la liste de révocation (sa reconnexion est refusée), puis à recharger le broker. L'app le fera depuis la section « Objets » (#81, #82).
+
+Pour vérifier le TLS mutuel sur le broker démarré (refus sans certificat, certificat expiré, d'une autre autorité ou révoqué ; droits limités d'un certificat valide) :
+
+```powershell
+pnpm mqtt:check-devices
+```
+
+Le script signe ses certificats de test avec une copie de l'autorité des objets, puis restaure l'ACL et la liste de révocation : il ne modifie rien de durable.
 
 ### 2.4 Base de données : démarrage, migrations, données de démonstration
 
@@ -212,14 +238,17 @@ git checkout -- apps/mobile/tsconfig.json
 
 ### 3.3 Autres scripts utiles
 
-| Commande                                                        | Effet                                                                               |
-| --------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| `pnpm db:up` · `pnpm db:down`                                   | Démarre ou arrête la base et le broker (Docker Compose, `infra/docker-compose.yml`) |
-| `pnpm mqtt:setup` · `pnpm mqtt:up`                              | Prépare puis démarre le broker                                                      |
-| `pnpm firmware:secrets --host <hôte> --port <port>`             | Génère `firmware/site-device/include/secrets.h` (ignoré par Git)                    |
-| `pnpm --filter api dev`                                         | API seule (rechargement automatique)                                                |
-| `pnpm --filter simulator dev` · `pnpm --filter simulator start` | Simulateur seul (avec ou sans rechargement)                                         |
-| `pnpm --filter api db:generate`                                 | Génère une migration Drizzle après modification de `schema.ts`                      |
+| Commande                                                            | Effet                                                                                                 |
+| ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `pnpm db:up` · `pnpm db:down`                                       | Démarre la base, ou arrête la base et le broker (Docker Compose, `infra/docker-compose.yml`)          |
+| `pnpm mqtt:setup` · `pnpm mqtt:up`                                  | Prépare puis démarre le broker                                                                        |
+| `pnpm mqtt:reload`                                                  | Fait relire l'ACL des objets et la liste de révocation au broker                                      |
+| `pnpm mqtt:check-devices`                                           | Vérifie le TLS mutuel de l'écoute 8883 sur le broker démarré                                          |
+| `pnpm perf:report -- --from <date> --to <date> --log <journal>`     | Indicateurs de performance d'une période ([dossier technique](docs/dossier-technique.md#performance)) |
+| `pnpm firmware:secrets --host <hôte> --port <port> --api-url <url>` | Génère `firmware/site-device/include/secrets.h` (ignoré par Git)                                      |
+| `pnpm --filter api dev`                                             | API seule (rechargement automatique)                                                                  |
+| `pnpm --filter simulator dev` · `pnpm --filter simulator start`     | Simulateur seul (avec ou sans rechargement)                                                           |
+| `pnpm --filter api db:generate`                                     | Génère une migration Drizzle après modification de `schema.ts`                                        |
 
 ## 4. Build de développement de l'app et notifications push
 
@@ -289,45 +318,51 @@ Terminal 1, la pile serveur **sans** `SIMULATE_DEVICE=true` (Wokwi remplace l'ob
 pnpm dev
 ```
 
-Terminal 2, le tunnel, avec relance automatique car bore.pub (gratuit) coupe parfois :
+Terminal 2, le tunnel du broker, avec relance automatique car bore.pub (gratuit) coupe parfois :
 
 ```powershell
 while ($true) { bore local 8883 --to bore.pub --port 6800; Start-Sleep 5 }
 ```
 
-Terminal 3, une fois : les secrets du firmware (le **port du tunnel est compilé dans le firmware**), puis la compilation :
+Terminal 3, le tunnel de l'API, par lequel l'ESP32 demande son certificat ([D027](docs/journal/decisions/D027-certificat-objet-et-enrolement.md), #83) :
 
 ```powershell
-pnpm firmware:secrets --host bore.pub --port 6800
+while ($true) { bore local 3000 --to bore.pub --port 6801; Start-Sleep 5 }
+```
+
+Terminal 4, une fois : les secrets du firmware (les **ports des tunnels sont compilés dans le firmware**), puis la compilation :
+
+```powershell
+pnpm firmware:secrets --host bore.pub --port 6800 --api-url http://bore.pub:6801/v1
 cd firmware/site-device
 python -m platformio run
 ```
 
-`pnpm firmware:secrets` écrit `firmware/site-device/include/secrets.h` (ignoré par Git) à partir de `MQTT_DEVICE_PASSWORD` et de `infra/mosquitto/generated/ca.crt`, sans rien afficher. La commande `pio` n'est souvent pas dans le `PATH` : utiliser `python -m platformio`. La première compilation télécharge la chaîne ESP32 ; elle produit `firmware/site-device/.pio/build/esp32dev/firmware.bin` et `.elf`.
+`pnpm firmware:secrets` écrit `firmware/site-device/include/secrets.h` (ignoré par Git) à partir de `MQTT_TLS_HOSTS`, de l'adresse de l'API et de `infra/mosquitto/generated/ca.crt`, sans rien afficher. Il ne contient ni mot de passe ni clé privée : l'objet obtient son certificat par enrôlement (#83). La commande `pio` n'est souvent pas dans le `PATH` : utiliser `python -m platformio`. La première compilation télécharge la chaîne ESP32 ; elle produit `firmware/site-device/.pio/build/esp32dev/firmware.bin` et `.elf`.
 
 Si le port 6800 est déjà pris, lancer `bore local 8883 --to bore.pub` **sans** `--port` : bore affiche `listening at bore.pub:<port>` ; reporter ce port par `pnpm firmware:secrets --host bore.pub --port <port>` et recompiler. Il faut aussi regénérer `secrets.h` et recompiler si l'autorité de certification a changé (suppression de `infra/mosquitto/generated/`).
 
 Lancer le simulateur Wokwi : **`wokwi.toml` est dans `firmware/site-device/`**, pas à la racine. Ouvrir ce dossier dans VS Code, ou, depuis la racine, F1 « Wokwi: Select Config File » (choisir `firmware/site-device/wokwi.toml`), puis F1 « Wokwi: Start Simulator ». **Garder l'onglet du schéma visible** : la simulation se met en pause sinon.
 
-Contrôle : le moniteur série affiche `Parc solaire - objet du site SITE01, firmware 0.1.0`, la connexion WiFi, l'heure NTP, puis `MQTT : connecté, statut online publié`. L'objet apparaît « en ligne » dans l'app.
+Contrôle : le moniteur série affiche `Parc solaire - objet du site SITE01, firmware 0.1.0`, la connexion WiFi, l'heure NTP, puis l'**empreinte** de la clé de l'objet et `Demande envoyée`. Dans l'app (compte exploitant), Supervision, « Objets du site » : comparer l'empreinte avec celle du moniteur série, puis « Accepter ». Le moniteur série affiche alors `Certificat reçu`, puis `MQTT : connecté, statut online publié`, et l'objet apparaît « en ligne ». Après chaque remise à zéro de la simulation, une nouvelle demande est à accepter (refuser l'ancienne si elle est encore en attente).
 
 ### 5.3 Utiliser le simulateur
 
-| Composant dans Wokwi | Effet                                                                                                       |
-| -------------------- | ----------------------------------------------------------------------------------------------------------- |
-| Photorésistance      | Ensoleillement (irradiance) : monter le curseur de lux pour simuler du soleil (500 lux par défaut ≈ 4 W/m²) |
-| Potentiomètre        | Facteur de production, de 0 à 4 000 W                                                                       |
-| Deux relais          | Relais 1 : charge de la batterie ; relais 2 : injection sur le réseau                                       |
-| Barre de 10 LED      | Niveau de la batterie, une LED par tranche de 10 %                                                          |
-| Bouton               | Panne simulée : la production est divisée par 5 (second appui : rétablie)                                   |
+| Composant dans Wokwi | Effet                                                                                                                                 |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Photorésistance      | Ensoleillement (irradiance), qui pilote la production : monter le curseur de lux pour simuler du soleil (500 lux par défaut ≈ 4 W/m²) |
+| Potentiomètre        | Pertes du site (encrassement, ombrage), de 0 % à 80 % ; 0 % = aucune perte                                                            |
+| Deux relais          | Relais 1 : charge de la batterie ; relais 2 : injection sur le réseau                                                                 |
+| Barre de 10 LED      | Niveau de la batterie, une LED par tranche de 10 %                                                                                    |
+| Bouton               | Panne simulée : la production est divisée par 5 (second appui : rétablie)                                                             |
 
-Le moniteur série affiche une ligne lisible `Capteurs : lumière … | potentiomètre … -> production …`. La batterie démarre à **50 %** à chaque lancement.
+Le moniteur série affiche une ligne lisible `Capteurs : lumière … | pertes (potentiomètre) … -> production …`. La production suit la lumière (1 000 W/m² donnent 4 000 W, avant pertes) et les 20 panneaux simulés suivent la production du site ([D041](docs/journal/decisions/D041-production-par-ensoleillement.md)). La batterie démarre à **50 %** à chaque lancement.
 
 Le scénario de pilotage complet (étapes 0 à 8, refus, reconnexion) est dans [`firmware/site-device/README.md`](firmware/site-device/README.md).
 
 ### 5.4 Sans Wokwi : l'objet simulé par Node
 
-Pour travailler sans Wokwi ni tunnel : dans `tools/simulator/.env`, `SIMULATE_DEVICE=true`, puis `pnpm dev`. Le simulateur joue alors l'objet du site (mesures, statut, consignes). **Ne jamais l'activer en même temps que Wokwi** : deux émetteurs publieraient les mesures de `SITE01`.
+Pour travailler sans Wokwi ni tunnel : dans `tools/simulator/.env`, `SIMULATE_DEVICE=true`, puis `pnpm dev`. Le simulateur joue alors l'objet du site (mesures, statut, consignes). Il s'enrôle d'abord comme l'objet réel ([D027](docs/journal/decisions/D027-certificat-objet-et-enrolement.md)) : son terminal affiche son empreinte, que l'on compare dans l'app (écran **Objets**, depuis Supervision, compte exploitant) avant d'accepter. Il se connecte ensuite sur 8883 avec son certificat, sans mot de passe. Après un redémarrage du simulateur (`pnpm dev` recharge à chaque modification de son code), refuser l'ancienne demande dans l'app si elle bloque la nouvelle. **Ne jamais l'activer en même temps que Wokwi** : deux émetteurs publieraient les mesures de `SITE01`.
 
 ## 6. Vérifications
 
@@ -433,7 +468,7 @@ Le mot de passe est celui de `SEED_OPERATOR_PASSWORD` ou `SEED_VIEWER_PASSWORD` 
 
 ### `pnpm mqtt:setup` : « Mot de passe manquant » ou broker qui refuse les clients
 
-Les trois mots de passe MQTT de `infra/.env` doivent être renseignés (pas `change-me`) et correspondre à `MQTT_PASSWORD` de l'API et du simulateur. Après toute modification : `pnpm mqtt:setup`, puis `docker compose -f infra/docker-compose.yml up -d --force-recreate mqtt`.
+Les deux mots de passe MQTT de `infra/.env` (`MQTT_API_PASSWORD`, `MQTT_SIMULATOR_PASSWORD`) doivent être renseignés (pas `change-me`) et correspondre à `MQTT_PASSWORD` de l'API et du simulateur. `MQTT_DEVICE_PASSWORD` ne sert plus : il peut être retiré de `infra/.env`. Après toute modification : `pnpm mqtt:setup`, puis `docker compose -f infra/docker-compose.yml up -d --force-recreate mqtt`.
 
 ### Certificat du broker refusé par l'ESP32
 
@@ -445,7 +480,8 @@ Le certificat doit contenir `bore.pub` : `MQTT_TLS_HOSTS=localhost,bore.pub` dan
 - bore.pub est gratuit et coupe parfois (« connexion fermée par l'hôte distant ») : la boucle `while ($true) { bore local 8883 --to bore.pub --port 6800; Start-Sleep 5 }` le relance.
 - Le port est **compilé dans le firmware** : si 6800 est pris, lancer bore sans `--port`, puis `pnpm firmware:secrets --host bore.pub --port <port>` et recompiler.
 - Le tunnel est temporaire : en production, le broker est sur le VPS ([D028](docs/journal/decisions/D028-hebergement-vps.md), [D031](docs/journal/decisions/D031-tunnel-bore-pour-wokwi.md)).
-- Tant que le tunnel est ouvert, le port est joignable depuis Internet : seuls TLS et les mots de passe protègent le broker. Fermer le tunnel (Ctrl+C) après usage.
+- Tant que le tunnel est ouvert, le port est joignable depuis Internet : il n'accepte que des certificats d'objet signés par le projet. Fermer le tunnel (Ctrl+C) après usage.
+- **L'ESP32 attend son certificat** : `Demande envoyée` sans suite signifie que la demande n'a pas été acceptée dans l'app. `Demande refusée par l'API (code -1 …)` : tunnel de l'API (port 3000) absent ou `ENROLLMENT_URL` erroné. `code 409` : une autre demande est en attente pour `device-site01`, la refuser dans l'app.
 
 ### Compiler le firmware : `pio` introuvable
 
@@ -473,15 +509,14 @@ Cela peut masquer quel contrôle échoue : lancer `pnpm lint`, `pnpm typecheck`,
 
 ## 9. État d'avancement et suite
 
-Socle, supervision, interface, pilotage côté API et app, alertes et notifications : réalisés (milestones « Conception », « Socle technique », « Intégration de l'interface » fermées). Restent des vérifications sur Wokwi, la sécurité de l'objet, la livraison puis les bonus.
+Socle, supervision, interface, pilotage, alertes et notifications, et sécurité de l'objet (TLS mutuel du broker, enrôlement par l'API, écran « Objets », enrôlement du simulateur et du firmware) : réalisés. Les tests complets (#52), les indicateurs de performance (#110, valeurs du VPS à mesurer) et la documentation technique (#55) aussi.
 
-Ordre conseillé (une ligne par issue, spécifications dans [`docs/conception/04-besoins-fonctionnels.md`](docs/conception/04-besoins-fonctionnels.md)) :
+Reste à faire, dans l'ordre (spécifications dans [`docs/conception/04-besoins-fonctionnels.md`](docs/conception/04-besoins-fonctionnels.md)) :
 
-1. **Vérifications restantes** : #62 (placement GPS d'un panneau détecté, par exemple P21), #38 à #40 (lignes du scénario de pilotage dans Wokwi), #20 (coupure et retour du réseau).
-2. **#108** : bandeau d'alerte dans l'app ouverte (aucune notification système au premier plan).
-3. **Sécurité de l'objet** ([D027](docs/journal/decisions/D027-certificat-objet-et-enrolement.md)) : #80, #81, puis #84 et #83, et #82 (maquette de la section « Objets » d'abord).
-4. **Livraison** : #54 (VPS), #53 (APK), #51 (dossier sécurité), #52 (tests), #55 (documentation), #56 (démonstration), #57 (point final du journal).
-5. **Bonus** : #58 à #60, #63.
+1. **Vérifications sur Wokwi et le téléphone** : #83 (enrôlement de l'ESP32 : empreinte, acceptation dans l'app, révocation), #38 à #40 (scénario de pilotage), #20 (coupure et retour du réseau), #62, #82, #84, #108 et #111 (écrans et comportements de l'app sur le téléphone, clair et sombre).
+2. **Maquettes à ajouter au canevas** : bandeau d'alerte (#108) et section « Objets » (#82), décrits dans la charte.
+3. **Livraison** : #54 (VPS, enrôlement en HTTPS), #53 (APK), #110 (valeurs d'une session sur le VPS), #56 (démonstration), #57 (point final du journal).
+4. **Bonus** : #58 à #60, #63.
 
 Le détail, issue par issue, est dans [`docs/synthese-projet.md`](docs/synthese-projet.md) (section « État d'avancement et suite »). L'état à jour : `gh issue list --state open --limit 100`.
 
@@ -491,14 +526,20 @@ Le détail, issue par issue, est dans [`docs/synthese-projet.md`](docs/synthese-
 | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Règles de travail (langue, Git, commandes, sécurité)                                       | [`CLAUDE.md`](CLAUDE.md)                                                                                                                                                                          |
 | Présenter le projet à l'oral                                                               | [`docs/synthese-projet.md`](docs/synthese-projet.md)                                                                                                                                              |
+| Indicateurs de performance et autres éléments techniques                                   | [`docs/dossier-technique.md`](docs/dossier-technique.md)                                                                                                                                          |
+| Dérouler la démonstration live (gestes, consigne appliquée puis refusée, plans de secours) | [`docs/scenario-demonstration.md`](docs/scenario-demonstration.md)                                                                                                                                |
+| Menaces, mesures de sécurité et leurs preuves, MobSF, RGPD, ETSI EN 303 645                | [`docs/dossier-securite.md`](docs/dossier-securite.md)                                                                                                                                            |
 | Périmètre et contexte                                                                      | [`docs/etude-faisabilite-parc-solaire.md`](docs/etude-faisabilite-parc-solaire.md)                                                                                                                |
 | Tables, colonnes, enums, SQL                                                               | [`docs/conception/01-modele-donnees.md`](docs/conception/01-modele-donnees.md)                                                                                                                    |
 | Comportements, séquences, règles d'alerte, algorithme                                      | [`docs/conception/02-uml.md`](docs/conception/02-uml.md)                                                                                                                                          |
 | Arborescence, dépendances, topics MQTT, routes REST, constantes, variables d'environnement | [`docs/conception/03-cartographie-technique.md`](docs/conception/03-cartographie-technique.md)                                                                                                    |
 | Issues, critères d'acceptation, définition de « terminé »                                  | [`docs/conception/04-besoins-fonctionnels.md`](docs/conception/04-besoins-fonctionnels.md)                                                                                                        |
 | Couleurs, typographie, icônes, maquettes                                                   | [`docs/conception/05-charte-graphique.md`](docs/conception/05-charte-graphique.md)                                                                                                                |
-| Pourquoi chaque choix a été fait                                                           | [`docs/journal/`](docs/journal/README.md) (fiches D001 à D034)                                                                                                                                    |
+| Pourquoi chaque choix a été fait                                                           | [`docs/journal/`](docs/journal/README.md) (fiches D001 à D036)                                                                                                                                    |
 | Infrastructure Docker et tunnel bore                                                       | [`infra/README.md`](infra/README.md)                                                                                                                                                              |
 | App mobile, configuration Firebase du push                                                 | [`apps/mobile/README.md`](apps/mobile/README.md)                                                                                                                                                  |
 | Firmware, montage Wokwi, scénario de test du pilotage                                      | [`firmware/site-device/README.md`](firmware/site-device/README.md)                                                                                                                                |
+| API : organisation, commandes, enrôlement des objets                                       | [`apps/api/README.md`](apps/api/README.md)                                                                                                                                                        |
+| Schémas partagés et leurs tests                                                            | [`packages/contracts/README.md`](packages/contracts/README.md)                                                                                                                                    |
+| Simulateur des panneaux et de l'objet du site                                              | [`tools/simulator/README.md`](tools/simulator/README.md)                                                                                                                                          |
 | Organisation du dépôt                                                                      | `apps/mobile` (app Expo), `apps/api` (API Fastify), `packages/contracts` (schémas Zod partagés), `tools/simulator` (simulateur), `firmware/site-device` (ESP32), `infra/` (Docker, seed), `docs/` |

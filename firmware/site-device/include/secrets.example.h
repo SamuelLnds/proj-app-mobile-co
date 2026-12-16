@@ -11,9 +11,11 @@
 #define MQTT_HOST "bore.pub"
 #define MQTT_PORT 8883
 
-// Identifiant de l'objet : le nom est fixé (device-site01), seul le mot de passe est secret.
-#define MQTT_USERNAME "device-site01"
-#define MQTT_PASSWORD "change-me"
+// API d'enrôlement (D027) : l'objet y demande son certificat client, sans mot de passe. En
+// développement, l'API locale exposée par un second tunnel bore (bore local 3000 --to bore.pub) ;
+// sur le VPS, son adresse HTTPS : « pnpm firmware:secrets » ajoute alors ENROLLMENT_CA_CERT, les
+// racines publiques de Let's Encrypt (infra/mosquitto/letsencrypt-roots.pem).
+#define ENROLLMENT_URL "http://bore.pub:6801/v1"
 
 // Certificat de l'autorité du projet (infra/mosquitto/generated/ca.crt, public).
 static const char MQTT_CA_CERT[] = R"EOF(

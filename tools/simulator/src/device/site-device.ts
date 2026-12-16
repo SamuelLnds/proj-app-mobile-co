@@ -32,7 +32,14 @@ export class SiteDevice {
   private output: ControlOutput;
   private lastPublished: Signature;
 
-  constructor(initialLevel: number = INITIAL_BATTERY_LEVEL_PCT) {
+  /**
+   * `lossRatio` : pertes du site de 0 à 1 (le potentiomètre du firmware) ; 0 par défaut, le simulateur
+   * n'ayant pas de potentiomètre.
+   */
+  constructor(
+    initialLevel: number = INITIAL_BATTERY_LEVEL_PCT,
+    private readonly lossRatio: number = 0,
+  ) {
     this.level = initialLevel;
     this.output = this.compute();
     this.lastPublished = this.signature();
@@ -40,7 +47,7 @@ export class SiteDevice {
 
   /** Flux et statut du tick courant, d'après l'ensoleillement simulé et le niveau de batterie. */
   private compute(): ControlOutput {
-    const production = productionFor(irradianceAt(simulatedHour(this.elapsedS)));
+    const production = productionFor(irradianceAt(simulatedHour(this.elapsedS)), this.lossRatio);
     return applyControl({
       mode: this.mode,
       requestedShare: this.requestedShare,
@@ -105,6 +112,12 @@ export class SiteDevice {
     return this.controlState(now);
   }
 
+  /** Heure simulée (h) et ensoleillement (W/m²) du tick courant, pour le suiveur (bonus #59). */
+  sun(): { hour: number; irradiance: number } {
+    const hour = simulatedHour(this.elapsedS);
+    return { hour, irradiance: irradianceAt(hour) };
+  }
+
   /** Mesure du site à publier. */
   measurement(now: Date): SiteMeasurement {
     const irradiance = irradianceAt(simulatedHour(this.elapsedS));
@@ -112,7 +125,7 @@ export class SiteDevice {
       v: MESSAGE_VERSION,
       timestamp: now.toISOString(),
       irradiance: round1(irradiance),
-      production: round1(productionFor(irradiance)),
+      production: round1(productionFor(irradiance, this.lossRatio)),
       temperature: round1(temperatureFor(irradiance)),
       batteryLevel: round1(this.level),
       batteryPower: round1(this.output.batteryPower),

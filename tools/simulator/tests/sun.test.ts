@@ -1,4 +1,4 @@
-import { DEMO_SITE_PEAK_POWER_W } from "@solar/contracts";
+import { DEMO_SITE_MAX_LOSS_PCT, DEMO_SITE_PEAK_POWER_W } from "@solar/contracts";
 import { describe, expect, it } from "vitest";
 import {
   irradianceAt,
@@ -36,6 +36,19 @@ describe("irradianceAt", () => {
 describe("production et température", () => {
   it("la production au zénith vaut la puissance crête du site de démonstration", () => {
     expect(productionFor(PEAK_IRRADIANCE_W_M2)).toBe(DEMO_SITE_PEAK_POWER_W);
+  });
+
+  it("la production est proportionnelle à l'ensoleillement, réduite des pertes", () => {
+    expect(productionFor(500)).toBe(DEMO_SITE_PEAK_POWER_W / 2);
+    expect(productionFor(500, 0.5)).toBe(DEMO_SITE_PEAK_POWER_W / 4);
+    expect(productionFor(1000, DEMO_SITE_MAX_LOSS_PCT / 100)).toBeCloseTo(800);
+  });
+
+  it("la production est nulle sans soleil et bornée à la puissance crête", () => {
+    expect(productionFor(0)).toBe(0);
+    expect(productionFor(1500)).toBe(DEMO_SITE_PEAK_POWER_W);
+    // 1 500 W/m² avec 20 % de pertes donnerait 4 800 W : la crête reste la limite
+    expect(productionFor(1500, 0.2)).toBe(DEMO_SITE_PEAK_POWER_W);
   });
 
   it("la température monte avec l'ensoleillement", () => {

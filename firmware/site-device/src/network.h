@@ -32,4 +32,7 @@ bool publish(const char *subtopic, const char *payload, bool retained);
 // copier : l'analyse et la publication de l'état se font dans loop(), hors du rappel.
 bool takeSetpoint(char *out, size_t size, size_t &length);
 
+// Même chose pour la commande d'orientation reçue sur solar/{SITE_CODE}/tracker/command (bonus #59).
+bool takeTrackerCommand(char *out, size_t size, size_t &length);
+
 }  // namespace network
