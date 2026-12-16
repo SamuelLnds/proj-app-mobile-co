@@ -42,7 +42,7 @@ Menaces (STRIDE, simple) sur chaque maillon :
 | **Double validation des consignes** : API (droits, bornes, objet en ligne), puis objet (limites de la batterie) | `setpoints.test.ts` (403, 409, 422) ; algorithme de l'objet comparé au simulateur, chaque ligne du tableau « statut renvoyé » (`tools/simulator/tests/firmware-control.test.ts`, exécuté en CI) |
 | Historique des consignes avec leur auteur | `GET /v1/sites/{id}/setpoints` renvoie `author` ; test de l'historique |
 | Validation de toute entrée : requêtes par les schémas Zod, message MQTT invalide ignoré et journalisé | Les 63 schémas ont un exemple accepté et un refusé (`packages/contracts/tests/all-schemas.test.ts`) ; `apps/api/src/mqtt/mqtt.test.ts` |
-| **Aucun secret dans le dépôt ni dans l'historique** | `gitleaks` 8.28 sur tout l'historique Git (66 commits, toutes les branches, 27 novembre) : « no leaks found » ; **à relancer** sur l'historique actuel (`gitleaks detect --source . --log-opts="--all"`, outil absent du poste de cette mise à jour, aucun résultat nouveau n'est donc annoncé) ; fichiers `.env`, `secrets.h`, `device-ca/`, `generated/` ignorés par Git |
+| **Aucun secret dans le dépôt ni dans l'historique** | `gitleaks` 8.30.1 sur tout l'historique Git (`gitleaks git . --log-opts="--all"`, 111 commits, toutes les branches, 16 décembre) : « no leaks found » (première analyse : 8.28, 66 commits, 27 novembre) ; fichiers `.env`, `secrets.h`, `device-ca/`, `generated/` ignorés par Git |
 | Aucun secret dans le firmware ni dans le projet Wokwi | `secrets.h` ne contient plus ni mot de passe ni clé privée : hôte, port, adresse de l'API et certificat public (#80, #83) |
 | Aucune donnée personnelle dans les notifications ni dans les journaux | Tests « le message ne contient aucune donnée personnelle » et « le journal ne contient aucune donnée personnelle » (`notifications/push.test.ts`) |
 | JWT dans le stockage chiffré du téléphone, jamais dans SQLite | `apps/mobile/src/auth/session.ts` (`expo-secure-store`) ; test « n'écrit jamais le jeton dans SQLite, seulement dans expo-secure-store » (`apps/mobile/tests/api-source.test.tsx`) |
@@ -116,7 +116,31 @@ Permissions sensibles restantes, toutes utilisées : localisation (placer un pan
 
 **À refaire sur l'APK actuelle** : aucune nouvelle analyse n'existe depuis celle du 27 novembre, alors que l'app a changé (vue 3D, flux d'événements, bandeau « broker en panne »). Les corrections annoncées (permissions retirées, `allowBackup`) sont à confirmer par cette analyse.
 
-### 5.2 Frida : écarté
+### 5.2 Essais actifs contre le VPS (16 décembre 2026)
+
+Essais menés depuis le poste de développement contre la production (`<domaine>`), puis sur le VPS lui-même pour le broker. Chaque essai vise une menace du tableau STRIDE de la section 1.
+
+| Attaque essayée | Commande | Résultat | Menace couverte |
+|---|---|---|---|
+| Balayage des ports courants (21, 22, 25, 80, 443, 1883, 3000, 5432, 8080, 8081, 8883) | Connexion TCP sur chaque port | Ouverts : **22, 443, 8081** seulement ; 1883, 3000, 5432 et 8883 fermés ou filtrés | Surface exposée (élévation, fuite) |
+| Lecture sans jeton | `GET /v1/sites` | `401 UNAUTHENTICATED` | Usurpation |
+| Jeton forgé sans signature (`alg: none`, rôle `operator`) | `GET /v1/sites` avec ce jeton | `401 UNAUTHENTICATED` | Usurpation, élévation de privilège |
+| Jeton HS256 au rôle `operator` avec une signature falsifiée | `GET /v1/sites` avec ce jeton | `401 UNAUTHENTICATED` | Falsification |
+| Recherche de fichier de secrets | `GET /.env` | `404 NOT_FOUND` | Fuite d'information |
+| Injection SQL dans la connexion | `POST /v1/auth/login` avec `' OR 1=1 --` comme adresse | `422 INVALID_REQUEST` : rejet par le schéma Zod avant toute requête en base | Falsification, fuite |
+| Connexion MQTT TLS sans certificat client | `mosquitto_pub` sur 8081 avec l'autorité du broker, sans certificat | Refus pendant la poignée de main : `tlsv13 alert certificate required` ; journal du broker : `peer did not return a certificate` | Usurpation d'un objet |
+| Connexion MQTT interne sans compte | `mosquitto_pub` sur 1883 depuis le VPS | `Connection Refused: not authorised` | Usurpation |
+
+Limites de ces essais : ils couvrent les entrées réseau et l'authentification, pas un compte `viewer` tentant une route d'exploitant (couvert par les tests automatisés de l'API, pas rejoué ici), ni une attaque par force brute (limite de 5 tentatives par minute, testée automatiquement).
+
+### 5.3 Transit : laboratoire contre production
+
+Capture `tcpdump` sur le VPS le 16 décembre 2026 :
+
+- **Port 1883** (interne au VPS, API et simulateur, équivalent du laboratoire) : les messages sont lisibles en clair, par exemple `panels/P01/measurements{"v":1,"timestamp":"2026-12-16T12:59:50.244Z","production":10.7,"temperature":16.4…`. Ce port n'est joignable que depuis la machine (lié à 127.0.0.1, vérifié par le balayage ci-dessus).
+- **Port 8081** (exposé, objets) : 20 paquets capturés pendant une tentative de publication ; seuls la poignée de main TLS 1.3 et des enregistrements chiffrés y circulent, la charge utile envoyée (`"secret":"visible?"`) n'apparaît dans aucun paquet (0 occurrence), et le certificat présenté est lui-même chiffré en TLS 1.3.
+
+### 5.4 Frida : écarté
 
 Frida sert à l'analyse **dynamique** : contourner l'épinglage de certificat, observer ou modifier l'app pendant qu'elle tourne. Il demande un téléphone rooté ou une app reconstruite avec un agent. L'app ne contient aucun secret à extraire ni aucune logique de sécurité côté client : les droits et la validation sont dans l'API, qui les vérifie de nouveau. Une analyse dynamique apprendrait donc peu, pour un coût élevé (environnement rooté, temps). Les contrôles côté serveur sont, eux, couverts par les tests de l'API.
 

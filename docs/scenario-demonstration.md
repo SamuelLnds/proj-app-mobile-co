@@ -41,7 +41,7 @@ Ces deux gestes montrent que le projet distingue un **objet coupé** d'un **brok
 | Dans l'app | Statut « Hors ligne », pilotage désactivé, alerte critique « Objet hors ligne » et notification push | Bandeau « Broker MQTT indisponible » en haut de chaque écran (au plus 5 s après la panne) ; **aucune** alerte « objet hors ligne », aucune notification |
 | Reprise | Relancer Wokwi : le statut `online` remplace le Last Will, l'alerte se ferme | `docker compose start mqtt` : le bandeau disparaît, `broker: up` ; le délai de 60 s repart de zéro, l'objet reste en ligne s'il republie |
 
-**Preuves à capturer** (à produire pendant la répétition, aucune n'existe encore pour #145 en conditions réelles) :
+**Preuves à capturer** pendant la répétition. Le geste « broker coupé » a déjà été joué une fois sur le VPS le 16 décembre, avec Wokwi arrêté ([résultats et captures](dossier-technique.md#robustesse--disponibilité-du-broker-145)) ; il reste à le refaire avec Wokwi en marche :
 - Objet coupé : capture de l'écran **Supervision** (« Hors ligne »), de l'alerte et de la notification ; délai entre l'arrêt de Wokwi et le statut (mesure de référence du 15 décembre : 3,9 s et 2,2 s, [dossier technique](dossier-technique.md)) ; extrait du journal de l'API (`journalctl -u solar-api`).
 - Broker coupé : capture du bandeau ; réponse de `curl https://<domaine>/v1/health` avant, pendant (`broker: down`) et après l'arrêt ; capture de l'écran **Alertes** sans alerte `device_offline` ; délai d'apparition et de disparition du bandeau ; extrait du journal de l'API.
 

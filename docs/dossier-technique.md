@@ -82,4 +82,12 @@ Pistes d'économie, non retenues pour le socle : interroger les demandes d'enrô
 
 Une panne du broker et une panne de l'objet ne se détectent ni ne s'affichent de la même façon. L'API suspend la détection de silence tant que son client MQTT est déconnecté, et `GET /v1/health` renvoie alors `broker: down`. Au retour du broker, le délai de 60 s repart de zéro : aucun objet n'est déclaré hors ligne avant `DEVICE_SILENCE_TIMEOUT_S` de silence depuis la reconnexion.
 
-Côté app, `GET /v1/health` est interrogé toutes les 5 s au premier plan seulement (`SITE_MEASUREMENT_PERIOD_S`, `apps/mobile/src/api/broker-status.ts`, #111) et alimente le bandeau « Broker MQTT indisponible » (`BrokerBanner`), distinct du bandeau « Hors ligne » du téléphone, masqué quand celui-ci est hors ligne. Cette interrogation s'ajoute aux requêtes du tableau précédent. Mesure sur le VPS (arrêt du conteneur `mqtt`, délai d'apparition du bandeau, absence d'alerte `device_offline`, reprise) : à produire, geste décrit dans le [scénario de démonstration](scenario-demonstration.md).
+Côté app, `GET /v1/health` est interrogé toutes les 5 s au premier plan seulement (`SITE_MEASUREMENT_PERIOD_S`, `apps/mobile/src/api/broker-status.ts`, #111) et alimente le bandeau « Broker MQTT indisponible » (`BrokerBanner`), distinct du bandeau « Hors ligne » du téléphone, masqué quand celui-ci est hors ligne. Cette interrogation s'ajoute aux requêtes du tableau précédent. Essai sur le VPS le 16 décembre 2026 (13 h 56, heure de Paris), app sur le téléphone de test, geste décrit dans le [scénario de démonstration](scenario-demonstration.md) :
+
+| Étape | Résultat |
+|---|---|
+| `docker compose stop mqtt` | Le client MQTT de l'API journalise `connect ECONNREFUSED 127.0.0.1:1883` puis « Reconnexion au broker MQTT » toutes les 5 s |
+| `GET /v1/health`, 7 s après l'arrêt | `{"status":"degraded","database":"up","broker":"down"}` (HTTP 200 : l'API elle-même répond) |
+| App, 7 s après l'arrêt | Bandeau « Broker MQTT indisponible — Données en pause : l'état des objets est inconnu » ([capture](preuves/broker-coupe-bandeau.png)) |
+| Pendant 80 s de panne | Aucune alerte `device_offline` créée (0 ligne dans le journal de l'API) : la détection de silence est bien suspendue |
+| `docker compose start mqtt` | L'API se reconnecte à la tentative suivante (« Connecté au broker MQTT », « Abonné aux topics de l'API »), le simulateur aussi ; `GET /v1/health` revient à `broker: up` en moins de 8 s ; le bandeau disparaît ([capture](preuves/broker-coupe-reprise.png)) |
