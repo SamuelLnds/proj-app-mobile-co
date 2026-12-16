@@ -223,3 +223,65 @@ Le graphique de production (écran Supervision, détail d'un panneau) se lit au 
 - Le bandeau d'alerte app ouverte (#108) est décrit ci-dessus, mais **pas encore dessiné sur le canevas** (clair et sombre, une alerte et plusieurs alertes) : la maquette reste à ajouter.
 - L'écran d'ajout d'un panneau (#63) est décrit ci-dessus, mais **pas encore dessiné sur le canevas** : la maquette reste à ajouter.
 - La section « Objets » (#82) est décrite ci-dessus et réalisée avec les jetons des deux thèmes, mais **pas encore dessinée sur le canevas** (demandes, objets actifs, confirmations, lecteur, clair et sombre) : la maquette reste à ajouter et à faire valider par le binôme.
+
+## 8. Logo
+
+Choix et alternatives écartées : [D042](../journal/decisions/D042-logo-repartition.md) (issue [#141](04-besoins-fonctionnels.md)). Le logo est une évolution de la marque déjà dessinée sur l'écran de connexion : **un grand bloc de production qui se partage entre la batterie et le réseau**, comme l'écran Pilotage. Il emploie les trois couleurs de flux dans leur rôle exact (`sun` produit, `primary` va vers la batterie, `grid` va vers le réseau).
+
+### Construction
+
+Grille de 100 × 100, cinq rectangles aux coins arrondis, sans contour ni dégradé. Le logo occupe 80 × 72 unités (de x = 10 à 90, de y = 14 à 86), centré sur (50, 50).
+
+| Bloc | Position (x, y) | Taille (l × h) | Rayon | Couleur |
+|---|---|---|---|---|
+| Production | 10, 14 | 34 × 72 | 8 | `sun` |
+| Batterie (haut gauche) | 52, 14 | 17 × 32 | 5 | `primary` |
+| Batterie (haut droit) | 73, 14 | 17 × 32 | 5 | `primary` |
+| Réseau (bas gauche) | 52, 54 | 17 × 32 | 5 | `grid` |
+| Réseau (bas droit) | 73, 54 | 17 × 32 | 5 | `grid` |
+
+Écarts : 8 unités entre le bloc de production et les petits blocs, 8 unités entre les deux rangées, 4 unités entre les deux colonnes de petits blocs. Les rayons suivent l'esprit de la charte (formes rectangulaires des jauges et des cartes, section 4).
+
+Sources vectorielles écrites à la main, versionnées dans `apps/mobile/assets/brand/` :
+
+| Fichier | Couleurs |
+|---|---|
+| `logo.svg` | Thème clair : `sun` `#f2b705`, `primary` `#0b6e69`, `grid` `#2f5fd0` |
+| `logo-dark.svg` | Thème sombre : `sun` `#f5c431`, `primary` `#43c4b6`, `grid` `#86a8ff` |
+| `logo-mono.svg` | Une seule couleur (`currentColor`) pour les cinq blocs |
+
+Dans l'app, l'écran de connexion redessine le logo avec les jetons du thème (`BrandMark` dans `apps/mobile/app/login.tsx`, mêmes proportions et mêmes rayons) : aucune couleur écrite en dur.
+
+### Zone de protection et taille minimale
+
+- Zone de protection : un quart de la largeur du logo (20 unités de la grille) libre de tout texte, bord d'écran ou autre élément, de chaque côté.
+- Taille minimale : 24 px de large. En dessous, ne pas utiliser le logo.
+- À partir de 48 px, les cinq blocs restent distincts, y compris en monochrome (le bloc de production se distingue par sa taille).
+
+### Usages interdits
+
+- Déformer (étirer, comprimer), pivoter, miroiter ou incliner le logo.
+- Recolorer hors palette : seules les trois variantes ci-dessus sont admises ; ne pas intervertir les couleurs entre blocs.
+- Ajouter une ombre, un contour, un dégradé, un halo ou un effet.
+- Retirer ou déplacer un bloc, changer les rayons, ou dessiner un seul bloc comme raccourci.
+- Poser la variante claire (`sun` `#f2b705`, contraste de 1,7:1 sur `surface`) en petit sur un fond clair : sur fond clair, le jaune n'est toléré que comme aplat graphique avec les quatre autres blocs, jamais seul ni pour porter une information. En cas de doute, utiliser la variante sombre sur un fond sombre.
+- Poser le logo sur une image ou un fond chargé.
+
+### Déclinaisons
+
+Images dans `apps/mobile/assets/images/`, branchées dans `apps/mobile/app.config.ts` et vérifiées par `tests/app-config.test.ts`. Toutes utilisent la variante sombre du logo sur le fond `surface` sombre `#0e161b`, qui garde le meilleur contraste (`sun` 11,2:1, `primary` 8,5:1, `grid` 7,9:1).
+
+| Image | Taille | Fond | Logo |
+|---|---|---|---|
+| `icon.png` | 1024 × 1024 | `#0e161b` plein | Variante sombre centrée, 62 % de la largeur |
+| `android-icon-foreground.png` | 1024 × 1024 | Transparent | Variante sombre, 53 % de la largeur (zone sûre) |
+| `android-icon-background.png` | 1024 × 1024 | `#0e161b` uni | Aucun |
+| `android-icon-monochrome.png` | 1024 × 1024 | Transparent | Cinq blocs blancs opaques, même zone sûre ; Android 13+ les teinte selon le thème |
+| `splash-icon.png` | 1024 × 1024 | Transparent | Variante sombre, 400 px de large (affichée à 200 px) |
+| `favicon.png` | 48 × 48 | `#0e161b` plein | Variante sombre, 80 % de la largeur |
+
+**Icône adaptative.** Android masque l'icône (rond, carré, goutte) et ne garantit que le disque central de 66 % de la largeur. Le point le plus éloigné du centre est l'angle du bloc de production, à 50,5 unités : l'échelle est choisie pour que ce point reste dans un disque de 66 %, d'où 53 % de largeur de logo (et non 58 %, qui rognerait les angles sous un masque rond). Avant-plan et monochrome ont la même échelle pour que les deux rendus se superposent.
+
+**Écran de démarrage.** Un seul écran en thème clair et sombre : variante sombre du logo sur `#0e161b` (`backgroundColor` du plugin `expo-splash-screen`, sans variante `dark`). Le jaune `sun` clair ferait 1,7:1 sur le fond clair `#f4f7f6` ; garder le fond sombre évite ce contraste faible et donne le même écran de démarrage dans les deux thèmes. L'écran se prolonge ensuite sans rupture : le premier écran de l'app suit le thème du téléphone.
+
+**Construction des PNG.** Générés par un script Python (Pillow) hors du dépôt : chaque rectangle est dessiné avec `ImageDraw.rounded_rectangle` à 4 fois la taille finale, puis l'image est réduite par un filtre LANCZOS pour l'anticrénelage. Pour modifier le logo, modifier les SVG et la géométrie ci-dessus, puis régénérer toutes les images avec la même échelle.
