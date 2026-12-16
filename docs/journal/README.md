@@ -70,3 +70,4 @@ Ce dossier trace **les études menées, les comparaisons, les choix et leur just
 | [D037](decisions/D037-flux-evenements-sse.md) | Flux temps réel par Server-Sent Events, qui signale les changements à l'app (bonus #60) | 2026-11-27 | Acceptée |
 | [D038](decisions/D038-rotation-des-panneaux.md) | Rotation des panneaux : un suiveur d'un axe sur l'objet du site, commande d'orientation séparée de la consigne (bonus #59) | 2026-11-27 | Proposée |
 | [D039](decisions/D039-controle-du-certificat-sur-evenement.md) | Contrôle du certificat de l'objet : sur événement (refus du broker), avec un contrôle de secours toutes les heures au lieu de 30 s | 2026-12-15 | Acceptée |
+| [D040](decisions/D040-connexion-https-conservee-et-certificat-rsa.md) | Enrôlement : connexion HTTPS conservée entre les requêtes et certificat RSA sur Caddy, pour supprimer les poignées de main TLS répétées | 2026-12-16 | Acceptée |
