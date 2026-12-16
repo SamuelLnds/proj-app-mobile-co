@@ -1485,18 +1485,22 @@ Environ une minute s'écoule entre l'acceptation par l'exploitant et la mise en 
 - **Navigation :** un doigt fait tourner la caméra autour du parc, deux doigts zooment, un double appui revient à la vue de départ ; angle vertical et distance bornés. Gestes par `PanResponder` de React Native, sans nouvelle dépendance. Arrivée animée de la caméra à l'ouverture.
 - **Panneaux et soleil :** modules détaillés (cadre, cellules, poteau, support) ; les suiveurs pivotent avec l'angle reçu du site (déjà transmis). Un soleil placé selon l'heure locale (arc simplifié du lever au coucher, de nuit sous l'horizon) éclaire la scène, avec une intensité qui suit l'ensoleillement mesuré. Ombres portées si `expo-gl` les supporte, sinon ombre simulée sous chaque panneau.
 - **Statut :** la teinte des cellules suit la production du panneau ; un panneau en alerte se soulève et pulse (indice par le mouvement en plus de la couleur) ; un panneau sans données est grisé et transparent.
-- **Flux d'énergie :** un conteneur de batterie et un poste de raccordement au réseau dans la scène ; des particules vont des panneaux vers la batterie et vers le réseau (ou du réseau et de la batterie vers le site) selon le signe et la valeur de `batteryPower` et `gridPower` de la dernière mesure du site ; le niveau de la batterie est visible sur le conteneur.
+- **Flux d'énergie :** un conteneur de batterie et un poste de raccordement au réseau dans la scène, reliés au parc par des câbles visibles au sol ; des particules avancent lentement sur ces câbles, dans le sens du flux, selon le signe et la valeur de `batteryPower` et `gridPower` de la dernière mesure du site (couleur par destination, épaisseur du câble et nombre de particules croissant avec la puissance) ; le niveau de la batterie est visible sur le conteneur.
+- **Fiches batterie et réseau :** la batterie et le poste réseau sont cliquables ; un appui affiche sous la vue une fiche du même style que celle d'un panneau (batterie : niveau, état charge, décharge ou repos, puissance ; réseau : puissance injectée et part de la production). Un seul élément (panneau, batterie ou réseau) est sélectionné à la fois.
+- **Lisibilité :** l'éclairage de base, le sol herbeux et le ciel (dégradé selon l'heure, disque solaire) rendent la scène lisible de jour comme de nuit et dans les deux thèmes, quelle que soit la mesure d'ensoleillement ; la caméra reste à 15° au moins au-dessus de l'horizon.
 - La logique de calcul (position du soleil, caméra bornée, débits des flux, teinte selon la production) est dans des fonctions pures de `src/utils/`, testées ; la scène ne fait que les afficher.
 - Mettre à jour le suivi de D013, la cartographie (structure de `src/components/` et `src/utils/`) et la maquette ou la charte si de nouvelles couleurs sont nécessaires (jetons de `src/theme/` uniquement).
 
 **Critères d'acceptation :**
 - [ ] Sur le téléphone de test : rotation, zoom et retour à la vue de départ fonctionnent ; la caméra ne passe jamais sous le sol.
-- [ ] Les suiveurs suivent l'angle du site ; le soleil et la lumière changent avec l'heure et l'ensoleillement (test des fonctions pures).
-- [ ] Les flux affichés correspondent au sens et à la proportion de `batteryPower` et `gridPower` (test) ; le niveau de la batterie est visible.
+- [x] Les suiveurs suivent l'angle du site ; le soleil et la lumière changent avec l'heure et l'ensoleillement (test des fonctions pures).
+- [ ] Les flux affichés correspondent au sens et à la proportion de `batteryPower` et `gridPower` (test, fait) ; le niveau de la batterie est visible (à vérifier sur le téléphone).
+- [ ] La batterie et le poste réseau sont cliquables et affichent leur fiche ; un seul élément est sélectionné à la fois (fiches testées, essai sur téléphone à faire).
+- [ ] Scène lisible sur le téléphone de test, en thèmes clair et sombre, même à faible ensoleillement (éclairage de base testé).
 - [ ] Un panneau en alerte se distingue sans dépendre de la couleur ; l'appui sur un panneau ouvre toujours sa fiche.
 - [ ] Fluide sur le téléphone de test avec les 20 panneaux, en thème clair et sombre ; aucune couleur écrite en dur.
 - [ ] Aucune information n'est disponible uniquement en 3D ; le résumé lu par le lecteur d'écran reste à jour.
-- [ ] Suivi de D013 et cartographie à jour.
+- [x] Suivi de D013 et cartographie à jour.
 
 **Dépend de :** [#148](#148--mobile--la-vue-3d-plante-encore-au-montage-de-la-vue-gl) · **Références :** [D013](../journal/decisions/D013-vue-3d-bonus.md), [D038](../journal/decisions/D038-rotation-des-panneaux.md), [charte graphique](05-charte-graphique.md)
 

@@ -2,6 +2,7 @@ import type { PanelSummary } from "@solar/contracts";
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import { Pressable, Text } from "react-native";
 
+import { EnergyCard } from "../src/components/EnergyCard";
 import { Park3D, park3dLoader } from "../src/components/Park3D";
 import type { Park3DSceneProps } from "../src/components/Park3DScene";
 import { ThemeProvider } from "../src/theme";
@@ -98,5 +99,54 @@ describe("vue 3D (Park3D)", () => {
     expect(
       await screen.findByText(/La vue 3D n'est pas disponible dans cette version de l'app/),
     ).toBeTruthy();
+  });
+});
+
+describe("fiche de la batterie et du poste réseau", () => {
+  const measurement = {
+    timestamp: "2026-12-16T12:00:00Z",
+    irradiance: 55,
+    production: 2000,
+    expectedProduction: 2000,
+    temperature: 25,
+    batteryLevel: 63.4,
+    batteryPower: 1500,
+    gridPower: 500,
+    mode: "automatic" as const,
+    simulatedFault: false,
+  };
+
+  it("la batterie donne son niveau, son sens et sa puissance", async () => {
+    await render(
+      <ThemeProvider>
+        <EnergyCard node="battery" measurement={measurement} />
+      </ThemeProvider>,
+    );
+    expect(screen.getByText("Batterie")).toBeTruthy();
+    expect(screen.getByText(/Niveau : 63/)).toBeTruthy();
+    expect(screen.getByText(/En charge à 1,50/)).toBeTruthy();
+    expect(
+      screen.getByLabelText(/Batterie\. Niveau 63 %\. En charge à 1,50 kilowatts/),
+    ).toBeTruthy();
+  });
+
+  it("le poste réseau donne l'injection et sa part de la production", async () => {
+    await render(
+      <ThemeProvider>
+        <EnergyCard node="grid" measurement={measurement} />
+      </ThemeProvider>,
+    );
+    expect(screen.getByText("Poste réseau")).toBeTruthy();
+    expect(screen.getByText(/Injection sur le réseau : 500/)).toBeTruthy();
+    expect(screen.getByText("Part de la production : 25 %")).toBeTruthy();
+  });
+
+  it("sans mesure, le dit", async () => {
+    await render(
+      <ThemeProvider>
+        <EnergyCard node="grid" measurement={null} />
+      </ThemeProvider>,
+    );
+    expect(screen.getByText("Aucune mesure récente.")).toBeTruthy();
   });
 });
