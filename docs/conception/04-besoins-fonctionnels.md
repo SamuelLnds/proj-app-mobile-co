@@ -1475,6 +1475,24 @@ Environ une minute s'écoule entre l'acceptation par l'exploitant et la mise en 
 
 **Dépend de :** — · **Références :** [D041](../journal/decisions/D041-production-par-ensoleillement.md), [UML, section 7](02-uml.md), [D038](../journal/decisions/D038-rotation-des-panneaux.md)
 
+### #156 · Simulation : réglages de départ réalistes dans Wokwi
+
+**Labels :** `type:chore`, `area:firmware`, `priority:core`
+
+**Contexte :** au démarrage de Wokwi, le curseur de lumière est à 500 lux (environ 5 W/m²) et le potentiomètre à 0 % : la production affichée n'a rien de réaliste tant qu'on ne touche pas aux réglages, et le rôle du potentiomètre (pertes, D041) n'est pas assez expliqué sur le schéma du montage.
+
+**À faire :**
+- `firmware/site-device/diagram.json` : lumière du site à 50 000 lux (500 W/m²) et potentiomètre à 14 % de pertes (`value` 179 sur 1023, 179 / 1023 × 80 % ≈ 14 %, valeur courante des calculateurs de production pour l'encrassement, les câbles et l'onduleur), soit environ 1 720 W au démarrage.
+- Compléter la note du potentiomètre sur `docs/conception/montage-wokwi.png` (exemples de pertes, effet sur la production).
+- Mettre à jour le README du firmware (valeurs de départ) et le suivi de D041.
+
+**Critères d'acceptation :**
+- [ ] Au démarrage de Wokwi, sans toucher aux réglages, le moniteur série affiche environ 500 W/m², 14 % de pertes et 1 720 W.
+- [x] La note du potentiomètre du schéma cite des exemples de pertes et indique que la production baisse quand on le monte.
+- [x] README du firmware et suivi de D041 à jour ; les scénarios de pilotage qui supposent un potentiomètre à 0 % le disent toujours explicitement.
+
+**Dépend de :** [#152](#152--simulation--production-du-site-et-des-panneaux-pilotée-par-lensoleillement) · **Références :** [D041](../journal/decisions/D041-production-par-ensoleillement.md)
+
 ## 11. Ajouts suite au changement de broker
 
 Issues ajoutées le 6 novembre 2026 ([D023](../journal/decisions/D023-broker-mosquitto-auto-heberge.md), [D024](../journal/decisions/D024-objet-simule-et-connexion-wokwi.md)). Elles appartiennent à la milestone **M2 · Fil de bout en bout**.
