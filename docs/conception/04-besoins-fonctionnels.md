@@ -1491,12 +1491,12 @@ Environ une minute s'écoule entre l'acceptation par l'exploitant et la mise en 
 
 **Critères d'acceptation :**
 - [ ] Sur le téléphone de test : rotation, zoom et retour à la vue de départ fonctionnent ; la caméra ne passe jamais sous le sol.
-- [ ] Les suiveurs suivent l'angle du site ; le soleil et la lumière changent avec l'heure et l'ensoleillement (test des fonctions pures).
-- [ ] Les flux affichés correspondent au sens et à la proportion de `batteryPower` et `gridPower` (test) ; le niveau de la batterie est visible.
+- [x] Les suiveurs suivent l'angle du site ; le soleil et la lumière changent avec l'heure et l'ensoleillement (test des fonctions pures).
+- [ ] Les flux affichés correspondent au sens et à la proportion de `batteryPower` et `gridPower` (test, fait) ; le niveau de la batterie est visible (à vérifier sur le téléphone).
 - [ ] Un panneau en alerte se distingue sans dépendre de la couleur ; l'appui sur un panneau ouvre toujours sa fiche.
 - [ ] Fluide sur le téléphone de test avec les 20 panneaux, en thème clair et sombre ; aucune couleur écrite en dur.
 - [ ] Aucune information n'est disponible uniquement en 3D ; le résumé lu par le lecteur d'écran reste à jour.
-- [ ] Suivi de D013 et cartographie à jour.
+- [x] Suivi de D013 et cartographie à jour.
 
 **Dépend de :** [#148](#148--mobile--la-vue-3d-plante-encore-au-montage-de-la-vue-gl) · **Références :** [D013](../journal/decisions/D013-vue-3d-bonus.md), [D038](../journal/decisions/D038-rotation-des-panneaux.md), [charte graphique](05-charte-graphique.md)
 

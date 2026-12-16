@@ -276,7 +276,7 @@ apps/mobile/
 │   ├── components/               # Composants réutilisables ; Park3D.tsx (vue 3D : chargement à la demande, repli, résumé accessible) et Park3DScene.tsx (scène three.js), #58 ; TrackerCard.tsx (orientation des panneaux sur l'écran Pilotage, #59) ; BrokerBanner.tsx (bandeau « Broker MQTT indisponible », affiché par le gabarit `Screen`, #145)
 │   ├── theme/                    # Couleurs, typographie, espacements (étape 3)
 │   ├── notifications/            # push.ts (autorisation et jeton Expo), local.ts (chargement du module, canal Android, gestionnaire qui ne montre rien au premier plan, cible d'un appui), NotificationEffects.tsx (appui sur une notification), alert-banner.ts et AlertBanner.tsx (bandeau d'alerte app ouverte, #108)
-│   └── utils/                    # dont park-layout.ts (positions des panneaux en mètres pour la vue 3D, #58)
+│   └── utils/                    # dont park-layout.ts (positions des panneaux en mètres pour la vue 3D, #58), park-sun.ts (position et intensité du soleil, ombre simulée), park-camera.ts (orbite, zoom et amortissement bornés) et park-flows.ts (flux batterie et réseau, teinte selon la production), #154
 ├── assets/images/                # Icône de l'app et écran de lancement (les polices viennent des paquets @expo-google-fonts)
 ├── tests/                        # Tests Jest (jest.config.js) : écrans, composants, sources de données, stockage
 ├── app.config.ts                 # Configuration Expo (variables d'environnement) ; plugin `expo-build-properties` avec la règle R8 d'expo-gl (#148)
