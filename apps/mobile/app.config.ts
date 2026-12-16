@@ -13,17 +13,14 @@ const googleServicesFile =
   process.env.GOOGLE_SERVICES_JSON ??
   (existsSync("./google-services.json") ? "./google-services.json" : undefined);
 
-// Règles R8 propres à la vue 3D (#148). `SimpleViewManagerWrapper` (expo-modules-core) instancie la
-// vue d'un module Expo par réflexion, avec le constructeur (Context, AppContext). La règle de
-// conservation d'expo-modules-core ne couvre que les classes dérivées d'`ExpoView` ; la `GLView`
-// d'expo-gl dérive de `TextureView`, donc R8 supprimait son constructeur (jamais appelé
-// directement) et l'app plantait au montage de la vue. On ne conserve que ce constructeur, sans
-// désactiver la minification ni protéger tout le paquet `expo.modules.gl`.
-export const glViewProguardRules = [
-  "-keepclassmembers class expo.modules.gl.GLView {",
-  "    public <init>(android.content.Context, expo.modules.kotlin.AppContext);",
-  "}",
-].join("\n");
+// Règle R8 propre à la vue 3D (#148). expo-gl est appelé par son nom depuis du code qu'R8 ne voit
+// pas : `SimpleViewManagerWrapper` (expo-modules-core) retrouve par réflexion le constructeur
+// (Context, AppContext) de `GLView`, qui dérive de `TextureView` et non d'`ExpoView` (seule classe
+// couverte par la règle d'expo-modules-core), et le code natif (`EXGLJniApi.cpp`) appelle
+// `GLContext.flush()` par JNI. R8 supprimait ou renommait ces membres, jamais appelés directement :
+// l'app plantait au montage de la vue, puis à la préparation du contexte GL. On conserve tout le
+// paquet `expo.modules.gl`, petit, plutôt que membre par membre ; la minification reste active.
+export const glViewProguardRules = "-keep class expo.modules.gl.** { *; }";
 
 const config: ExpoConfig = {
   name: "Solar",

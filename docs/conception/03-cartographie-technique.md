@@ -248,7 +248,7 @@ Chaque module suit la même découpe : `routes.ts` (HTTP uniquement), `service.t
 | `expo-notifications`, `expo-device`, `expo-constants` | Notifications push (jeton Expo, réception, appui) ; `expo-notifications` et `expo-device` sont chargés à la demande (modules natifs) |
 | `react-native-svg` | Plan du parc, courbes, icônes Phosphor (tracés embarqués, [D026](../journal/decisions/D026-icones-phosphor-embarquees.md)) |
 | `three`, `@react-three/fiber`, `expo-gl` (+ `expo-asset`, `expo-file-system`, requis par la version native de React Three Fiber) | Vue 3D du parc (bonus #58, [D013](../journal/decisions/D013-vue-3d-bonus.md)) ; la scène est chargée à la demande |
-| `expo-build-properties` | Plugin de configuration : ajoute au build Android la règle R8 qui conserve le constructeur de `expo.modules.gl.GLView` (`android.extraProguardRules` dans `app.config.ts`, #148) ; sans elle la vue 3D plante au montage dans l'APK de production |
+| `expo-build-properties` | Plugin de configuration : ajoute au build Android la règle R8 qui conserve le paquet `expo.modules.gl` (constructeur de `GLView` lu par réflexion, `GLContext.flush()` appelé par JNI) (`android.extraProguardRules` dans `app.config.ts`, #148) ; sans elle la vue 3D plante au montage dans l'APK de production |
 | `expo-font` + `@expo-google-fonts/red-hat-*` | Typographie Red Hat, polices embarquées par ces paquets ([D016](../journal/decisions/D016-typographie-red-hat.md)) |
 | `jest`, `jest-expo`, `@testing-library/react-native`, `react-test-renderer` (dév.) | Tests |
 | `@types/three` (dév.) | Types de three.js |
@@ -279,7 +279,7 @@ apps/mobile/
 │   └── utils/                    # dont park-layout.ts (positions des panneaux en mètres pour la vue 3D, #58)
 ├── assets/images/                # Icône de l'app et écran de lancement (les polices viennent des paquets @expo-google-fonts)
 ├── tests/                        # Tests Jest (jest.config.js) : écrans, composants, sources de données, stockage
-├── app.config.ts                 # Configuration Expo (variables d'environnement) ; plugin `expo-build-properties` avec la règle R8 de la `GLView` d'expo-gl (#148)
+├── app.config.ts                 # Configuration Expo (variables d'environnement) ; plugin `expo-build-properties` avec la règle R8 d'expo-gl (#148)
 ├── metro.config.js               # Configuration Metro : celle d'Expo, avec `three` résolu vers `three.module.js` (la passerelle `three.cjs` plante au chargement sous React Native, #140)
 └── eas.json                      # Profils de build (chacun lié à l'environnement EAS du même nom)
 ```
