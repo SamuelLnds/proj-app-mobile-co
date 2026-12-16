@@ -61,3 +61,8 @@ Chaque **panneau** produit la **part du site** : production du site / `SEED_PANE
 - **Suiveur (bonus #59, D038)** : il n'agit ni sur l'ensoleillement mesuré (photorésistance du site), ni sur la production, ni dans le firmware, ni dans le simulateur. Aucun changement ; une orientation qui ferait varier la production serait une évolution à décider séparément.
 - Le montage Wokwi (`diagram.json`) ne change pas. Le schéma annoté `docs/conception/montage-wokwi.png` est à mettre à jour (rôle du potentiomètre).
 - Documents mis à jour : UML (section 7), cartographie technique, README du firmware, README du dépôt, synthèse, étude de faisabilité (section 6), scénario de démonstration.
+
+## Suivi (#156, 2026-12-16)
+
+- Réglages de départ de Wokwi rendus réalistes dans `diagram.json` : lumière du site à 50 000 lux (500 W/m², au lieu de 500 lux, soit 5 W/m²) et potentiomètre à 14 % de pertes (`value` 179 sur 1023), valeur courante des calculateurs de production pour l'encrassement, les câbles et l'onduleur. Sans toucher à rien, le site produit environ 1 720 W au démarrage.
+- La note du potentiomètre du schéma annoté cite désormais des exemples de pertes et l'effet sur la production. Les scénarios de pilotage du README du firmware, qui supposent des pertes nulles, demandent toujours de ramener le potentiomètre à 0 %.

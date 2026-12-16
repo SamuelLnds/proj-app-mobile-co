@@ -16,7 +16,7 @@
       "top": -140,
       "left": -200,
       "attrs": {
-        "lux": "500"
+        "lux": "50000"
       }
     },
     {
@@ -24,7 +24,7 @@
       "id": "pot",
       "top": -150,
       "left": -40,
-      "attrs": {}
+      "attrs": { "value": "179" }
     },
     {
       "type": "wokwi-ds18b20",
