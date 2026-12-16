@@ -60,4 +60,4 @@ Chaque **panneau** produit la **part du site** : production du site / `SEED_PANE
 - **Décalage** : les panneaux suivent la dernière mesure du site reçue (toutes les 5 s) et publient toutes les 10 s : la somme peut retarder d'un cycle sur le site.
 - **Suiveur (bonus #59, D038)** : il n'agit ni sur l'ensoleillement mesuré (photorésistance du site), ni sur la production, ni dans le firmware, ni dans le simulateur. Aucun changement ; une orientation qui ferait varier la production serait une évolution à décider séparément.
 - Le montage Wokwi (`diagram.json`) ne change pas. Le schéma annoté `docs/conception/montage-wokwi.png` est à mettre à jour (rôle du potentiomètre).
-- Documents mis à jour : UML (section 7), cartographie technique, README du firmware, README du dépôt, dossier technique, synthèse, étude de faisabilité (section 6), scénario de démonstration.
+- Documents mis à jour : UML (section 7), cartographie technique, README du firmware, README du dépôt, synthèse, étude de faisabilité (section 6), scénario de démonstration.

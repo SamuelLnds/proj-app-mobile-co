@@ -1464,13 +1464,13 @@ Environ une minute s'écoule entre l'acceptation par l'exploitant et la mise en 
 - Potentiomètre : 0 % = aucune perte, maximum = `DEMO_SITE_MAX_LOSS_PCT` (80 %, constante partagée recopiée dans `config.h`). Position par défaut dans Wokwi : 0 %, donc production pleine sans y toucher.
 - Panneaux : chacun produit la part du site (production du site / 20, à ± 5 %), lue dans la dernière mesure du site. Aucun format MQTT ne change.
 - Simulateur en mode objet : même formule (pertes à 0 par défaut, sans potentiomètre).
-- Mettre à jour le message série `Capteurs : …` (pertes), la conception (section 7 de l'UML, cartographie), le README du firmware, le dossier technique et la synthèse ; fiche de décision.
+- Mettre à jour le message série `Capteurs : …` (pertes), la conception (section 7 de l'UML, cartographie), le README du firmware et la synthèse ; fiche de décision.
 
 **Critères d'acceptation :**
 - [x] Le firmware calcule la production avec la formule ci-dessus (`productionFrom`, `include/readings.h`) et le simulateur en mode objet avec la même (`productionFor`), comparées par le test du firmware compilé sur le poste.
 - [x] Le potentiomètre donne les pertes (0 à `DEMO_SITE_MAX_LOSS_PCT` %) et le message série `Capteurs : …` les affiche ; `DEMO_SITE_MAX_LOSS_PCT` est identique dans `@solar/contracts` et `config.h` (test).
 - [x] La somme des 20 panneaux suit la production du site, à ± 5 % près, avec pertes et avec panne simulée du site (test) ; l'écart dû à `FAULTY_PANELS` est documenté.
-- [x] L'UML (section 7), la cartographie, le README du firmware, le dossier technique et la synthèse sont à jour ; une fiche de décision donne le choix et ses alternatives.
+- [x] L'UML (section 7), la cartographie, le README du firmware et la synthèse sont à jour ; une fiche de décision donne le choix et ses alternatives.
 - [ ] Vérification dans Wokwi : curseur de lumière de 0 à 4 000 W sans toucher au potentiomètre, pertes visibles dans le moniteur série et dans l'app, somme des panneaux proche de la production du site.
 
 **Dépend de :** — · **Références :** [D041](../journal/decisions/D041-production-par-ensoleillement.md), [UML, section 7](02-uml.md), [D038](../journal/decisions/D038-rotation-des-panneaux.md)
