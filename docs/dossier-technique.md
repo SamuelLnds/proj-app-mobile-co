@@ -1,6 +1,6 @@
 # Dossier technique
 
-Ce dossier rassemble les éléments techniques du projet pour la soutenance. La conception détaillée reste dans [`conception/`](conception/README.md) et les choix dans le [journal des décisions](journal/README.md). Les autres parties du dossier (architecture, installation, exploitation) seront ajoutées avec la documentation technique (#55).
+Ce dossier rassemble les éléments techniques du projet pour la soutenance. La conception détaillée reste dans [`conception/`](conception/README.md) et les choix dans le [journal des décisions](journal/README.md). Ce dossier ne couvre que la performance et la robustesse côté app. Les autres parties existent ailleurs (#55, terminée) : installation et exploitation dans le [README](../README.md) et [`infra/README.md`](../infra/README.md), architecture et processus dans la [synthèse](synthese-projet.md) et la [cartographie technique](conception/03-cartographie-technique.md), sécurité dans le [dossier sécurité](dossier-securite.md).
 
 ## Performance
 
@@ -77,3 +77,17 @@ Expo Router garde montés les onglets déjà visités : app ouverte, un exploita
 **Avec le flux d'événements** (bonus #60, [D037](journal/decisions/D037-flux-evenements-sse.md)), ces interrogations passent à 60 s tant que le flux est ouvert : l'app ne relit une donnée que lorsqu'un signal annonce son changement, et l'affiche moins de 2 s après sa réception par l'API (mesuré : 289 ms entre la publication MQTT d'une mesure et l'arrivée du signal, dont 250 ms de regroupement). Si le flux se coupe, les fréquences du tableau reprennent aussitôt.
 
 Pistes d'économie, non retenues pour le socle : interroger les demandes d'enrôlement toutes les 30 s plutôt que 5 s (une demande reste valable 30 min) ; ne rafraîchir la courbe de 24 h qu'au quart d'heure, son pas d'agrégation ; ne pas interroger les onglets masqués ; un flux poussé (bonus #60) supprimerait l'essentiel de ces interrogations.
+
+### Robustesse : disponibilité du broker (#145)
+
+Une panne du broker et une panne de l'objet ne se détectent ni ne s'affichent de la même façon. L'API suspend la détection de silence tant que son client MQTT est déconnecté, et `GET /v1/health` renvoie alors `broker: down`. Au retour du broker, le délai de 60 s repart de zéro : aucun objet n'est déclaré hors ligne avant `DEVICE_SILENCE_TIMEOUT_S` de silence depuis la reconnexion.
+
+Côté app, `GET /v1/health` est interrogé toutes les 5 s au premier plan seulement (`SITE_MEASUREMENT_PERIOD_S`, `apps/mobile/src/api/broker-status.ts`, #111) et alimente le bandeau « Broker MQTT indisponible » (`BrokerBanner`), distinct du bandeau « Hors ligne » du téléphone, masqué quand celui-ci est hors ligne. Cette interrogation s'ajoute aux requêtes du tableau précédent. Essai sur le VPS le 16 décembre 2026 (13 h 56, heure de Paris), app sur le téléphone de test, geste décrit dans le [scénario de démonstration](scenario-demonstration.md) :
+
+| Étape | Résultat |
+|---|---|
+| `docker compose stop mqtt` | Le client MQTT de l'API journalise `connect ECONNREFUSED 127.0.0.1:1883` puis « Reconnexion au broker MQTT » toutes les 5 s |
+| `GET /v1/health`, 7 s après l'arrêt | `{"status":"degraded","database":"up","broker":"down"}` (HTTP 200 : l'API elle-même répond) |
+| App, 7 s après l'arrêt | Bandeau « Broker MQTT indisponible — Données en pause : l'état des objets est inconnu » ([capture](preuves/broker-coupe-bandeau.png)) |
+| Pendant 80 s de panne | Aucune alerte `device_offline` créée (0 ligne dans le journal de l'API) : la détection de silence est bien suspendue |
+| `docker compose start mqtt` | L'API se reconnecte à la tentative suivante (« Connecté au broker MQTT », « Abonné aux topics de l'API »), le simulateur aussi ; `GET /v1/health` revient à `broker: up` en moins de 8 s ; le bandeau disparaît ([capture](preuves/broker-coupe-reprise.png)) |

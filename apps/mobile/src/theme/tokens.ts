@@ -28,6 +28,14 @@ export const lightColors = {
   mapGround: "#e1e9e4",
   mapField: "#d3ddd6",
   mapPath: "#cbd5cf",
+  // Vue 3D (#154) : ciel, herbe, cellules et cadre des modules.
+  skyDay: "#4f9be0",
+  skyHorizon: "#cfe8f6",
+  skyDusk: "#f4a261",
+  skyNight: "#14204a",
+  grass: "#6fb35a",
+  solarCell: "#1c3a8a",
+  solarFrame: "#e8eef1",
   scrim: "rgba(19, 32, 42, 0.55)",
   transparent: "transparent",
 };
@@ -61,6 +69,13 @@ export const darkColors: ColorTokens = {
   mapGround: "#15231f",
   mapField: "#1c2e29",
   mapPath: "#26383a",
+  skyDay: "#2d6fb8",
+  skyHorizon: "#7fb0d6",
+  skyDusk: "#e08a4a",
+  skyNight: "#0c1536",
+  grass: "#3f8a4c",
+  solarCell: "#2c52b8",
+  solarFrame: "#d5dde2",
   scrim: "rgba(0, 0, 0, 0.6)",
   transparent: "transparent",
 };

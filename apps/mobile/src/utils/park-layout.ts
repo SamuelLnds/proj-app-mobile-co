@@ -9,6 +9,8 @@ export interface ScenePanel {
   id: string;
   code: string;
   status: PanelStatus;
+  /** Dernière production (W), ou `null` si le panneau n'en a pas publié. */
+  production: number | null;
   /** Est (m), depuis le centre du parc. */
   x: number;
   /** Sud (m), depuis le centre du parc (axe z de three.js, vers la caméra). */
@@ -36,6 +38,7 @@ export function parkScene(panels: PanelSummary[]): ParkScene {
     id: p.id,
     code: p.code,
     status: p.status,
+    production: p.latestProduction,
     x: (p.longitude! - lng0) * metersPerLng,
     z: -(p.latitude! - lat0) * METERS_PER_DEGREE,
   }));

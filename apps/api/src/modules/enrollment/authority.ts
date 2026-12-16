@@ -77,10 +77,17 @@ export async function parseCsr(pem: string): Promise<ParsedCsr> {
   return { fingerprint };
 }
 
-/** Numéro de série aléatoire de 128 bits, positif (premier bit à 0), en hexadécimal. */
-export function randomSerialNumber(): string {
-  const bytes = webcrypto.getRandomValues(new Uint8Array(16));
-  bytes[0] = bytes[0]! & 0x7f;
+/**
+ * Numéro de série aléatoire de 128 bits, en hexadécimal. Le premier octet est compris entre 0x01 et
+ * 0x7f : positif (premier bit à 0) et sans zéro de tête, que l'encodage DER supprimerait. La base,
+ * la réponse de l'API, le certificat et la liste de révocation portent ainsi la même chaîne (#146).
+ */
+export function randomSerialNumber(
+  fillRandom: (bytes: Uint8Array<ArrayBuffer>) => Uint8Array = (bytes) =>
+    webcrypto.getRandomValues(bytes),
+): string {
+  const bytes = fillRandom(new Uint8Array(16));
+  bytes[0] = (bytes[0]! % 0x7f) + 1;
   return Buffer.from(bytes).toString("hex");
 }
 

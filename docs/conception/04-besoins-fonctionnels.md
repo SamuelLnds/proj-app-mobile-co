@@ -521,7 +521,7 @@ M2 (données) et M8 (interface) avancent en parallèle après le socle ; M3 et M
 **Critères d'acceptation :**
 - [x] Le statut `online` apparaît sur le broker au démarrage (vérifié avec un client MQTT) : vérifié le 15 décembre sur le VPS, l'API (abonnée au broker) passe l'objet « en ligne » à la connexion de l'ESP32 de Wokwi.
 - [x] L'arrêt brutal de la simulation fait apparaître `offline` : vérifié le 15 décembre, alerte `device_offline` ouverte 2 à 4 s après l'arrêt de Wokwi, notification reçue sur le téléphone.
-- [ ] Une coupure puis un retour du réseau rétablissent la connexion sans redémarrage.
+- [x] Une coupure puis un retour du réseau rétablissent la connexion sans redémarrage.
 
 **Dépend de :** #11, #19, #65 · **Références :** [Cartographie, section 6](03-cartographie-technique.md)
 
@@ -781,8 +781,8 @@ M2 (données) et M8 (interface) avancent en parallèle après le socle ; M3 et M
 **À faire :** modèle de batterie (capacité 10 000 Wh, facteur de temps 60) mis à jour chaque seconde ; relais de charge et d'injection ; barre de LED proportionnelle au niveau ; valeurs réelles publiées dans `SiteMeasurement`.
 
 **Critères d'acceptation :**
-- [ ] Avec 3 000 W vers la batterie, le niveau passe de 20 % à 95 % en environ 2 à 3 minutes réelles.
-- [ ] Les relais et la barre de LED reflètent les flux et le niveau.
+- [x] Avec 3 000 W vers la batterie, le niveau passe de 20 % à 95 % en environ 2 à 3 minutes réelles.
+- [x] Les relais et la barre de LED reflètent les flux et le niveau.
 
 **Dépend de :** #21 · **Références :** [UML, section 7](02-uml.md)
 
@@ -793,7 +793,7 @@ M2 (données) et M8 (interface) avancent en parallèle après le socle ; M3 et M
 **À faire :** implémenter exactement le logigramme de la section 7 de l'UML : modes `manual`, `automatic`, `discharge`, limites `battery_full`, `battery_low`, `charge_limit`.
 
 **Critères d'acceptation :**
-- [ ] Chaque ligne du tableau « statut renvoyé » de la section 7 est vérifiée dans Wokwi (scénario documenté dans la pull request).
+- [x] Chaque ligne du tableau « statut renvoyé » de la section 7 est vérifiée dans Wokwi (scénario documenté dans la pull request).
 - [x] La fonction de calcul est séparée des entrées-sorties, pour pouvoir être testée : `applyControl` dans `include/control.h`, sans entrée-sortie, testé sur le poste par `test/control/` contre l'algorithme du simulateur.
 
 **Dépend de :** #38 · **Références :** [UML, section 7](02-uml.md)
@@ -805,9 +805,9 @@ M2 (données) et M8 (interface) avancent en parallèle après le socle ; M3 et M
 **À faire :** abonnement à `solar/SITE01/setpoint` (QoS 1) ; validation du message ; application ; publication d'un `ControlState` (retained, QoS 1) à la réception et à chaque changement de part appliquée ou de raison.
 
 **Critères d'acceptation :**
-- [ ] Une consigne invalide produit `rejected` / `invalid_setpoint`.
-- [ ] Après une reconnexion, la consigne retained est appliquée.
-- [ ] Les messages respectent le schéma `ControlState`.
+- [x] Une consigne invalide produit `rejected` / `invalid_setpoint`.
+- [x] Après une reconnexion, la consigne retained est appliquée.
+- [x] Les messages respectent le schéma `ControlState`.
 
 **Dépend de :** #39 · **Références :** [Cartographie, section 6.2](03-cartographie-technique.md), [UML, séquences 4.3 et 4.4](02-uml.md)
 
@@ -1198,9 +1198,9 @@ Issues ajoutées le 6 novembre 2026 suite à la décision [D020](../journal/deci
 **À faire :** dans la vue Liste de l'écran Carte, section « Panneaux à positionner » (code, dernière production ; la date de détection n'est pas conservée par le modèle de données) ; bouton « Placer ici » qui demande l'autorisation de localisation (`expo-location`), affiche la position et sa précision, puis envoie le `PATCH` ; formulaire pour corriger le nom et la puissance ; suppression avec confirmation. Actions masquées pour un `viewer`.
 
 **Critères d'acceptation :**
-- [ ] Un panneau ajouté au simulateur (`EXTRA_PANELS`) apparaît dans la section, puis sur la carte une fois placé.
-- [ ] Refus de la localisation : message expliquant comment l'autoriser, aucune erreur bloquante.
-- [ ] Conforme à la maquette « Carte · liste et panneaux à positionner ».
+- [x] Un panneau ajouté au simulateur (`EXTRA_PANELS`) apparaît dans la section, puis sur la carte une fois placé.
+- [x] Refus de la localisation : message expliquant comment l'autoriser, aucune erreur bloquante.
+- [x] Conforme à la maquette « Carte · liste et panneaux à positionner ».
 
 **Dépend de :** #35, #61, #73 · **Références :** [UML, UC17](02-uml.md), maquettes (#2)
 
@@ -1385,8 +1385,8 @@ Ce contrôle n'est pas une barrière de sécurité : à la révocation, l'API re
 - Vérifier que le modèle de données (`01-modele-donnees.md`, colonne du numéro de série) décrit bien ce format, sinon le préciser.
 
 **Critères d'acceptation :**
-- [ ] `randomSerialNumber()` ne produit plus de numéro commençant par `00` (test avec un générateur simulé).
-- [ ] Le test de la révocation compare le numéro de la base à celui de la liste de révocation sans échec aléatoire.
+- [x] `randomSerialNumber()` ne produit plus de numéro commençant par `00` (test avec un générateur simulé).
+- [x] Le test de la révocation compare le numéro de la base à celui de la liste de révocation sans échec aléatoire.
 - [ ] Lint, types et tests passent en CI.
 
 **Dépend de :** — · **Références :** [D035](../journal/decisions/D035-signature-des-certificats-par-l-api.md)
@@ -1474,6 +1474,35 @@ Environ une minute s'écoule entre l'acceptation par l'exploitant et la mise en 
 - [ ] Vérification dans Wokwi : curseur de lumière de 0 à 4 000 W sans toucher au potentiomètre, pertes visibles dans le moniteur série et dans l'app, somme des panneaux proche de la production du site.
 
 **Dépend de :** — · **Références :** [D041](../journal/decisions/D041-production-par-ensoleillement.md), [UML, section 7](02-uml.md), [D038](../journal/decisions/D038-rotation-des-panneaux.md)
+
+### #154 · Bonus : vue 3D immersive (navigation, soleil, flux d'énergie)
+
+**Labels :** `type:feature`, `area:mobile`, `priority:bonus`
+
+**Contexte :** la vue 3D livrée par #58 fonctionne sur le téléphone depuis #148, mais elle n'apporte rien de plus que le plan : sol uni, pavés verts, caméra fixe. Elle doit montrer ce que le plan ne montre pas : l'orientation des panneaux face au soleil et la répartition de la production entre batterie et réseau.
+
+**À faire :**
+- **Navigation :** un doigt fait tourner la caméra autour du parc, deux doigts zooment, un double appui revient à la vue de départ ; angle vertical et distance bornés. Gestes par `PanResponder` de React Native, sans nouvelle dépendance. Arrivée animée de la caméra à l'ouverture.
+- **Panneaux et soleil :** modules détaillés (cadre, cellules, poteau, support) ; les suiveurs pivotent avec l'angle reçu du site (déjà transmis). Un soleil placé selon l'heure locale (arc simplifié du lever au coucher, de nuit sous l'horizon) éclaire la scène, avec une intensité qui suit l'ensoleillement mesuré. Ombres portées si `expo-gl` les supporte, sinon ombre simulée sous chaque panneau.
+- **Statut :** la teinte des cellules suit la production du panneau ; un panneau en alerte se soulève et pulse (indice par le mouvement en plus de la couleur) ; un panneau sans données est grisé et transparent.
+- **Flux d'énergie :** un conteneur de batterie et un poste de raccordement au réseau dans la scène, reliés au parc par des câbles visibles au sol ; des particules avancent lentement sur ces câbles, dans le sens du flux, selon le signe et la valeur de `batteryPower` et `gridPower` de la dernière mesure du site (couleur par destination, épaisseur du câble et nombre de particules croissant avec la puissance) ; le niveau de la batterie est visible sur le conteneur.
+- **Fiches batterie et réseau :** la batterie et le poste réseau sont cliquables ; un appui affiche sous la vue une fiche du même style que celle d'un panneau (batterie : niveau, état charge, décharge ou repos, puissance ; réseau : puissance injectée et part de la production). Un seul élément (panneau, batterie ou réseau) est sélectionné à la fois.
+- **Lisibilité :** l'éclairage de base, le sol herbeux et le ciel (dégradé selon l'heure, disque solaire) rendent la scène lisible de jour comme de nuit et dans les deux thèmes, quelle que soit la mesure d'ensoleillement ; la caméra reste à 15° au moins au-dessus de l'horizon.
+- La logique de calcul (position du soleil, caméra bornée, débits des flux, teinte selon la production) est dans des fonctions pures de `src/utils/`, testées ; la scène ne fait que les afficher.
+- Mettre à jour le suivi de D013, la cartographie (structure de `src/components/` et `src/utils/`) et la maquette ou la charte si de nouvelles couleurs sont nécessaires (jetons de `src/theme/` uniquement).
+
+**Critères d'acceptation :**
+- [ ] Sur le téléphone de test : rotation, zoom et retour à la vue de départ fonctionnent ; la caméra ne passe jamais sous le sol.
+- [x] Les suiveurs suivent l'angle du site ; le soleil et la lumière changent avec l'heure et l'ensoleillement (test des fonctions pures).
+- [ ] Les flux affichés correspondent au sens et à la proportion de `batteryPower` et `gridPower` (test, fait) ; le niveau de la batterie est visible (à vérifier sur le téléphone).
+- [ ] La batterie et le poste réseau sont cliquables et affichent leur fiche ; un seul élément est sélectionné à la fois (fiches testées, essai sur téléphone à faire).
+- [ ] Scène lisible sur le téléphone de test, en thèmes clair et sombre, même à faible ensoleillement (éclairage de base testé).
+- [ ] Un panneau en alerte se distingue sans dépendre de la couleur ; l'appui sur un panneau ouvre toujours sa fiche.
+- [ ] Fluide sur le téléphone de test avec les 20 panneaux, en thème clair et sombre ; aucune couleur écrite en dur.
+- [ ] Aucune information n'est disponible uniquement en 3D ; le résumé lu par le lecteur d'écran reste à jour.
+- [x] Suivi de D013 et cartographie à jour.
+
+**Dépend de :** [#148](#148--mobile--la-vue-3d-plante-encore-au-montage-de-la-vue-gl) · **Références :** [D013](../journal/decisions/D013-vue-3d-bonus.md), [D038](../journal/decisions/D038-rotation-des-panneaux.md), [charte graphique](05-charte-graphique.md)
 
 ### #156 · Simulation : réglages de départ réalistes dans Wokwi
 
