@@ -18,8 +18,8 @@ describe("infra/seed/demo-site.json", () => {
     expect(data.site).toMatchObject({
       code: "SITE01",
       name: "Parc solaire de démonstration",
-      latitude: 47.25,
-      longitude: -1.55,
+      latitude: 47.4727,
+      longitude: -0.6028,
       peakPowerW: DEMO_SITE_PEAK_POWER_W,
       batteryCapacityWh: DEMO_SITE_BATTERY_CAPACITY_WH,
       maxChargePowerW: DEMO_SITE_MAX_CHARGE_POWER_W,
