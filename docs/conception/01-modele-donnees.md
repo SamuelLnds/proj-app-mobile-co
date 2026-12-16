@@ -582,7 +582,7 @@ Insérées par un script de *seed* (étape 5), à partir du fichier versionné `
 
 | Donnée | Valeur |
 |---|---|
-| Site | `code` = `SITE01`, `name` = « Parc solaire de démonstration », latitude 47.2500, longitude -1.5500 |
+| Site | `code` = `SITE01`, `name` = « Parc solaire de démonstration », latitude 47.4727, longitude -0.6028 (près du lieu de la soutenance, pour ajouter un panneau sur place) |
 | Paramètres du site | `peak_power_w` = 4 000, `battery_capacity_wh` = 10 000, `max_charge_power_w` = 3 000, `production_factor` = 4.0 |
 | Objet | `mqtt_client_id` = `device-site01` |
 | Panneaux | 20 panneaux `P01` à `P20`, 4 rangées (A à D) de 5, espacés d'environ 10 m, `rated_power_w` = 200 |
