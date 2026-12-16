@@ -24,12 +24,14 @@ import {
   TextField,
   toneColors,
 } from "../../src/components";
+import { EnergyCard } from "../../src/components/EnergyCard";
 import { Park3D } from "../../src/components/Park3D";
 import { PANEL_STATUS, ParkPlan } from "../../src/components/ParkPlan";
 import { dataSource, DataSourceError } from "../../src/data";
 import { Icon, radius, sizes, spacing, typography, useTheme } from "../../src/theme";
 import { formatPower } from "../../src/utils/format";
 import { locatePhone, type Position } from "../../src/utils/location";
+import type { EnergyNode } from "../../src/utils/park-flows";
 
 type View_ = "map" | "3d" | "list";
 
@@ -129,7 +131,14 @@ export default function MapScreen() {
   const [position, setPosition] = useState<Position | null>(null);
   const [locating, setLocating] = useState(false);
   const [view, setView] = useState<View_>("map");
-  const [selected, setSelected] = useState<PanelSummary | null>(null);
+  const [selectedPanelState, setSelectedPanelState] = useState<PanelSummary | null>(null);
+  const [node, setNode] = useState<EnergyNode | null>(null);
+  // Un seul élément sélectionné à la fois : panneau, batterie ou poste réseau.
+  const selected = node ? null : selectedPanelState;
+  const setSelected = (panel: PanelSummary | null) => {
+    setSelectedPanelState(panel);
+    setNode(null);
+  };
   const [placing, setPlacing] = useState<PanelSummary | null>(null);
   const [name, setName] = useState("");
   const [power, setPower] = useState(String(DEFAULT_PANEL_RATED_POWER_W));
@@ -322,6 +331,11 @@ export default function MapScreen() {
               trackerAngle={site.data?.trackerState?.angle}
               measurement={site.data?.latestMeasurement}
               peakPowerW={site.data?.peakPowerW}
+              selectedNode={node}
+              onSelectNode={(next) => {
+                setNode(next);
+                setSelectedPanelState(null);
+              }}
             />
           ) : placed.length ? (
             <ParkPlan
@@ -336,11 +350,15 @@ export default function MapScreen() {
             />
           )}
           <Legend panels={list} />
-          {selectedPanel ? (
+          {node && view === "3d" ? (
+            <EnergyCard node={node} measurement={site.data?.latestMeasurement} />
+          ) : selectedPanel ? (
             <SelectedPanel panel={selectedPanel} />
           ) : placed.length ? (
             <Text style={[typography.label, { color: colors.inkMuted }]}>
-              Touchez un panneau pour afficher sa production.
+              {view === "3d"
+                ? "Touchez un panneau, la batterie ou le poste réseau pour afficher sa fiche."
+                : "Touchez un panneau pour afficher sa production."}
             </Text>
           ) : null}
         </>

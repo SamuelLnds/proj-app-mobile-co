@@ -12,7 +12,7 @@ import {
 import { StyleSheet, Text, View } from "react-native";
 
 import { radius, spacing, typography, useTheme } from "../theme";
-import { describeEnergy, energyFlows } from "../utils/park-flows";
+import { describeEnergy, energyFlows, type EnergyNode } from "../utils/park-flows";
 import { parkScene } from "../utils/park-layout";
 import type { Park3DSceneProps } from "./Park3DScene";
 import { describeAngle } from "./TrackerCard";
@@ -51,6 +51,9 @@ type Park3DProps = {
   measurement?: LatestMeasurement | null;
   /** Puissance crête du site (W), référence de la proportion des flux. */
   peakPowerW?: number;
+  /** Batterie ou poste réseau sélectionné (un seul élément à la fois, avec les panneaux). */
+  selectedNode?: EnergyNode | null;
+  onSelectNode?: (node: EnergyNode) => void;
 };
 
 /**
@@ -65,6 +68,8 @@ export function Park3D({
   trackerAngle,
   measurement,
   peakPowerW = DEMO_SITE_PEAK_POWER_W,
+  selectedNode = null,
+  onSelectNode,
 }: Park3DProps) {
   const { colors } = useTheme();
   // Un composant chargé à la demande par affichage : un échec n'est pas gardé pour la suite
@@ -123,6 +128,8 @@ export function Park3D({
             flows={flows}
             batteryLevel={measurement?.batteryLevel ?? null}
             irradiance={measurement?.irradiance}
+            selectedNode={selectedNode}
+            onSelectNode={onSelectNode}
             onSelect={(id) => {
               const panel = panels.find((p) => p.id === id);
               if (panel) onSelect(panel);

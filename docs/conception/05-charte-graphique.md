@@ -44,6 +44,9 @@ Noms de jetons en anglais ([D012](../journal/decisions/D012-langue-du-code.md)).
 | `focus` | `#2f5fd0` | `#86a8ff` | Anneau de focus |
 | `disabled-fill`, `disabled-line` | `#c9d3d8`, `#93a4ad` | `#2a3740`, `#4c5c65` | Contrôles désactivés |
 | `map-ground`, `map-field`, `map-path` | | | Fond de carte |
+| `sky-day`, `sky-horizon`, `sky-dusk`, `sky-night` | `#4f9be0`, `#cfe8f6`, `#f4a261`, `#14204a` | `#2d6fb8`, `#7fb0d6`, `#e08a4a`, `#0c1536` | Ciel de la vue 3D : zénith de jour, horizon, aube et crépuscule, nuit (#154) |
+| `grass` | `#6fb35a` | `#3f8a4c` | Sol de la vue 3D |
+| `solar-cell`, `solar-frame` | `#1c3a8a`, `#e8eef1` | `#2c52b8`, `#d5dde2` | Cellules et cadre des modules en 3D |
 | `scrim` | 55 % d'encre | 60 % de noir | Voile derrière un dialogue |
 | `transparent` | transparent | transparent | Fond d'un contrôle non sélectionné (aucune couleur écrite en dur dans les composants) |
 
@@ -188,7 +191,9 @@ Troisième choix du sélecteur de l'écran Carte : « Plan », « 3D », « List
 - **Scène** (360 px de haut, coins `radius.lg`) : sol `mapGround`, vue en plongée depuis le sud-est ; chaque panneau positionné est une plaque inclinée colorée selon son statut (`status-normal`, `status-warning`, `status-nodata`). Les panneaux à positionner n'y figurent pas.
 - **Sélection** : toucher un panneau le sélectionne comme dans le plan (même fiche sous la vue, même accès au détail) ; il est surélevé, un peu agrandi et éclairé de `focus`.
 - **États** : « Chargement de la vue 3D… » pendant le chargement de la scène ; « La vue 3D n'est pas disponible dans cette version de l'app. Les mêmes informations sont dans les vues Plan et Liste. » si le module 3D manque.
-- **Vue immersive (#154)** : un doigt fait orbiter, deux doigts zooment, un double appui revient à la vue de départ. Le soleil suit l'heure locale (`sun`) ; le conteneur de batterie se remplit au niveau (`primary`, `status-warning` sous le seuil bas) et le poste réseau est en `grid` ; les particules de flux sont `sun` (production) ou `primary` (décharge). Teinte des cellules du gris (`status-nodata`) au vert (`status-normal`) selon la production ; panneau en alerte (`status-warning`) soulevé et pulsant ; sans données grisé et translucide. Aucun nouveau jeton.
+- **Vue immersive (#154)** : un doigt fait orbiter, deux doigts zooment, un double appui revient à la vue de départ (au moins 15° au-dessus de l'horizon). Sol herbeux `grass`, ciel en dégradé dont la teinte suit l'heure (`sky-day`, `sky-horizon`, `sky-dusk`, `sky-night`), disque solaire `sun` avec halo. L'éclairage de base (ambiant et hémisphérique) est fixe : la mesure d'ensoleillement ne règle que la lumière du soleil. Modules par tables de deux, cellules bleu nuit `solar-cell` brillant selon la production, cadre `solar-frame` ; panneau en alerte (`status-warning`) soulevé et pulsant ; sans données grisé et translucide.
+- **Énergie** : conteneur de batterie (`primary`, `status-warning` sous le seuil bas, graduations à 25, 50 et 75 %) et poste réseau (`grid`, pylône) reliés au parc par des câbles au sol. Le câble et les particules d'un flux ont la couleur de leur destination (`primary` vers la batterie, `grid` vers le réseau) ; l'épaisseur du câble et le nombre de particules croissent avec la puissance, les particules avancent lentement dans le sens du flux.
+- **Fiche batterie et réseau** : toucher la batterie ou le poste réseau affiche sous la vue une fiche du même style que celle d'un panneau (un seul élément sélectionné à la fois, anneau `focus` au sol). Batterie : niveau, état (en charge, en décharge, au repos) et puissance. Réseau : puissance injectée et part de la production.
 - **Accessibilité** : la scène n'est pas parcourable au lecteur d'écran ; elle est annoncée par un résumé (« Vue 3D du parc : 20 panneaux, dont 1 en alerte et 0 sans données. Batterie à 63 %, en charge à 2,00 kilowatts. Réseau : 500 watts injectés. Les mêmes informations sont dans la vue Liste. »). Aucune information n'est propre à la 3D, et le statut est aussi donné par la fiche du panneau sélectionné (icône et mot).
 
 ### États de l'écran Carte

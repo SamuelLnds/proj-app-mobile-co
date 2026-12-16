@@ -14,19 +14,37 @@ import {
   cameraPosition,
   clampView,
   dampView,
+  HOME_AZIMUTH,
   homeView,
   introView,
   orbit,
   zoom,
   type CameraView,
 } from "../utils/park-camera";
-import { batteryFill, productionRatio, sceneNodes, type EnergyFlow } from "../utils/park-flows";
+import {
+  batteryFill,
+  flowEndpoints,
+  MAX_PARTICLES_PER_FLOW,
+  productionRatio,
+  sceneNodes,
+  type EnergyFlow,
+  type EnergyNode,
+} from "../utils/park-flows";
 import type { ParkScene, ScenePanel } from "../utils/park-layout";
-import { simulatedShadow, sunState, type SunState } from "../utils/park-sun";
+import {
+  simulatedShadow,
+  skyDiscDirection,
+  skyMix,
+  sunState,
+  type SunState,
+} from "../utils/park-sun";
 
-/** Panneau : 1,7 m × 1 m, incliné de 30° vers le sud, posé à 0,8 m du sol. */
+/** Panneau : table de deux modules (4,5 m × 1,3 m) inclinée de 30° vers le sud, à 1,2 m du sol. */
 const PANEL_TILT = Math.PI / 6;
-const PANEL_HEIGHT = 0.8;
+const PANEL_HEIGHT = 1.2;
+/** Table de deux modules côte à côte (m). */
+const TABLE_WIDTH = 4.5;
+const TABLE_DEPTH = 1.3;
 /** Glissement (px) à partir duquel un doigt devient un geste d'orbite et non un appui. */
 const MOVE_SLOP = 6;
 /** Durée (ms) et distance (px) maximales d'un appui, et délai maximal entre deux appuis. */
@@ -35,8 +53,7 @@ const TAP_MAX_MOVE = 10;
 const DOUBLE_TAP_MS = 320;
 const DOUBLE_TAP_DISTANCE = 40;
 /** Particules de flux : trois flux au plus, chacun dans son InstancedMesh. */
-const FLOW_SLOTS = ["panelsToBattery", "batteryToGrid", "panelsToGrid"] as const;
-const PARTICLES_PER_SLOT = 20;
+const PARTICLES_PER_SLOT = MAX_PARTICLES_PER_FLOW;
 
 export interface Park3DSceneProps {
   scene: ParkScene;
@@ -49,6 +66,9 @@ export interface Park3DSceneProps {
   flows?: EnergyFlow[];
   /** Niveau de la batterie (%) de la dernière mesure ; absent, conteneur vide. */
   batteryLevel?: number | null;
+  /** Élément d'énergie sélectionné (batterie ou poste réseau), ou `null`. */
+  selectedNode?: EnergyNode | null;
+  onSelectNode?: (node: EnergyNode) => void;
   /** Ensoleillement mesuré (W/m²) : règle l'intensité du soleil ; absent, ciel dégagé. */
   irradiance?: number;
 }
@@ -92,7 +112,6 @@ function CameraRig({
 
 interface PanelResources {
   poleGeometry: THREE.CylinderGeometry;
-  baseGeometry: THREE.BoxGeometry;
   frameGeometry: THREE.BoxGeometry;
   cellsGeometry: THREE.BoxGeometry;
   gridGeometry: THREE.BufferGeometry;
@@ -102,7 +121,7 @@ interface PanelResources {
   shadowMaterials: Map<string, THREE.MeshBasicMaterial>;
 }
 
-/** Lignes séparant les cellules d'un module (6 colonnes × 10 rangées), en un seul objet. */
+/** Lignes séparant les cellules d'un module (deux modules, 12 colonnes × 6 rangées), en un seul objet. */
 function cellLines(width: number, depth: number, columns: number, rows: number) {
   const points: number[] = [];
   for (let i = 0; i <= columns; i++) {
@@ -122,12 +141,11 @@ function cellLines(width: number, depth: number, columns: number, rows: number) 
 function usePanelResources(colors: ColorTokens): PanelResources {
   const geometries = useMemo(
     () => ({
-      poleGeometry: new THREE.CylinderGeometry(0.05, 0.06, PANEL_HEIGHT, 8),
-      baseGeometry: new THREE.BoxGeometry(0.5, 0.08, 0.5),
-      frameGeometry: new THREE.BoxGeometry(1.7, 0.06, 1),
-      cellsGeometry: new THREE.BoxGeometry(1.6, 0.02, 0.9),
-      gridGeometry: cellLines(1.6, 0.9, 6, 10),
-      shadowGeometry: new THREE.PlaneGeometry(1.7, 1),
+      poleGeometry: new THREE.CylinderGeometry(0.07, 0.09, PANEL_HEIGHT, 8),
+      frameGeometry: new THREE.BoxGeometry(TABLE_WIDTH, 0.08, TABLE_DEPTH),
+      cellsGeometry: new THREE.BoxGeometry(TABLE_WIDTH - 0.3, 0.03, TABLE_DEPTH - 0.2),
+      gridGeometry: cellLines(TABLE_WIDTH - 0.3, TABLE_DEPTH - 0.2, 12, 6),
+      shadowGeometry: new THREE.PlaneGeometry(TABLE_WIDTH, TABLE_DEPTH),
     }),
     [],
   );
@@ -136,8 +154,8 @@ function usePanelResources(colors: ColorTokens): PanelResources {
     [colors.lineStrong],
   );
   const gridMaterial = useMemo(
-    () => new THREE.LineBasicMaterial({ color: colors.line }),
-    [colors.line],
+    () => new THREE.LineBasicMaterial({ color: colors.solarFrame }),
+    [colors.solarFrame],
   );
   const shadowMaterials = useMemo(() => new Map<string, THREE.MeshBasicMaterial>(), []);
   useEffect(
@@ -179,24 +197,12 @@ function PanelModel({
   const { status } = panel;
   const noData = status === "no_data";
   const alert = status === "alert";
-  // Teinte des cellules : du gris (rien) au vert (pleine production) ; alerte et sans données
+  // Cellules bleu nuit ; la production les fait briller (émission). Alerte et sans données
   // gardent leur couleur de statut.
-  const cellColor = useMemo(() => {
-    if (alert) return new THREE.Color(colors.statusWarning);
-    if (noData) return new THREE.Color(colors.statusNodata);
-    return new THREE.Color(colors.statusNodata).lerp(
-      new THREE.Color(colors.statusNormal),
-      productionRatio(panel.production),
-    );
-  }, [
-    alert,
-    noData,
-    panel.production,
-    colors.statusWarning,
-    colors.statusNodata,
-    colors.statusNormal,
-  ]);
-  const glow = !selected && alert ? colors.statusWarning : colors.focus;
+  const cellColor = alert ? colors.statusWarning : noData ? colors.statusNodata : colors.solarCell;
+  const glow = !selected && alert ? colors.statusWarning : colors.grid;
+  const ratio = productionRatio(panel.production);
+  const glowIntensity = selected ? 0.5 : alert ? 0.15 : 0.1 + 0.4 * ratio;
   const baseLift = selected ? 0.3 : 0;
   const shadowMaterial = useMemo(() => {
     const key = `${shadowColor.getHexString()}-${Math.round(shadow.opacity * 100)}`;
@@ -219,8 +225,8 @@ function PanelModel({
     if (!group) return;
     if (alert) {
       const pulse = (Math.sin(clock.elapsedTime * 4) + 1) / 2;
-      group.position.y = PANEL_HEIGHT + 0.25 + pulse * 0.18 + baseLift;
-      if (cells.current) cells.current.emissiveIntensity = 0.15 + pulse * 0.6;
+      group.position.y = PANEL_HEIGHT + 0.4 + pulse * 0.25 + baseLift;
+      if (cells.current) cells.current.emissiveIntensity = 0.2 + pulse * 0.7;
     } else if (group.position.y !== PANEL_HEIGHT + baseLift) {
       group.position.y = PANEL_HEIGHT + baseLift;
     }
@@ -243,36 +249,35 @@ function PanelModel({
           scale={[shadow.stretch, 1, 1]}
         />
       ) : null}
-      <mesh
-        geometry={resources.baseGeometry}
-        material={resources.poleMaterial}
-        position={[0, 0.04, 0]}
-      />
-      <mesh
-        geometry={resources.poleGeometry}
-        material={resources.poleMaterial}
-        position={[0, PANEL_HEIGHT / 2, 0]}
-      />
+      {[-1.3, 1.3].map((x) => (
+        <mesh
+          key={x}
+          geometry={resources.poleGeometry}
+          material={resources.poleMaterial}
+          position={[x, PANEL_HEIGHT / 2, 0]}
+        />
+      ))}
       <group
         ref={tracker}
         position={[0, PANEL_HEIGHT + baseLift, 0]}
         rotation={[PANEL_TILT, 0, trackerRotation]}
-        scale={selected ? 1.12 : 1}
+        scale={selected ? 1.08 : 1}
       >
         <mesh geometry={resources.frameGeometry}>
           <meshStandardMaterial
-            color={colors.lineStrong}
+            color={colors.solarFrame}
             transparent={noData}
             opacity={noData ? 0.35 : 1}
           />
         </mesh>
-        <mesh geometry={resources.cellsGeometry} position={[0, 0.04, 0]}>
+        <mesh geometry={resources.cellsGeometry} position={[0, 0.045, 0]}>
           <meshStandardMaterial
             ref={cells}
             color={cellColor}
-            emissive={glow}
-            // Sans couleur écrite en dur : l'intensité est nulle hors sélection et hors alerte.
-            emissiveIntensity={selected ? 0.4 : alert ? 0.15 : 0}
+            emissive={selected ? colors.focus : glow}
+            emissiveIntensity={glowIntensity}
+            metalness={0.55}
+            roughness={0.25}
             transparent={noData}
             opacity={noData ? 0.35 : 1}
           />
@@ -280,7 +285,7 @@ function PanelModel({
         <lineSegments
           geometry={resources.gridGeometry}
           material={resources.gridMaterial}
-          position={[0, 0.052, 0]}
+          position={[0, 0.065, 0]}
           visible={!noData}
         />
       </group>
@@ -288,41 +293,131 @@ function PanelModel({
   );
 }
 
-/** Soleil : lumière directionnelle, ambiante et disque visible au-dessus de l'horizon. */
-function Sun({ sun, colors, extent }: { sun: SunState; colors: ColorTokens; extent: number }) {
-  const distance = extent * 3 + 20;
+/** Somme pondérée de couleurs. */
+function blend(entries: [THREE.Color, number][]): THREE.Color {
+  const out = new THREE.Color(0, 0, 0);
+  for (const [color, weight] of entries) out.add(color.clone().multiplyScalar(weight));
+  return out;
+}
+
+/** Couleurs du ciel (zénith et horizon) selon l'heure : jetons du thème mélangés. */
+function skyColors(sun: SunState, colors: ColorTokens) {
+  const mix = skyMix(sun);
+  const day = new THREE.Color(colors.skyDay);
+  const horizon = new THREE.Color(colors.skyHorizon);
+  const dusk = new THREE.Color(colors.skyDusk);
+  const night = new THREE.Color(colors.skyNight);
+  return {
+    top: blend([
+      [day, mix.day],
+      [day.clone().lerp(night, 0.55), mix.dusk],
+      [night, mix.night],
+    ]),
+    horizon: blend([
+      [horizon, mix.day],
+      [dusk, mix.dusk],
+      [night.clone().lerp(horizon, 0.12), mix.night],
+    ]),
+  };
+}
+
+const SKY_RADIUS = 800;
+
+/** Grande sphère inversée au dégradé simple par couleurs de sommets (horizon vers zénith). */
+function SkyDome({ top, horizon }: { top: THREE.Color; horizon: THREE.Color }) {
+  const geometry = useMemo(() => {
+    const sphere = new THREE.SphereGeometry(SKY_RADIUS, 16, 12);
+    const position = sphere.getAttribute("position");
+    const values: number[] = [];
+    const color = new THREE.Color();
+    for (let i = 0; i < position.count; i++) {
+      const height = Math.max(position.getY(i) / SKY_RADIUS, 0);
+      color.copy(horizon).lerp(top, Math.pow(height, 0.6));
+      values.push(color.r, color.g, color.b);
+    }
+    sphere.setAttribute("color", new THREE.Float32BufferAttribute(values, 3));
+    return sphere;
+  }, [top, horizon]);
+  useEffect(() => () => geometry.dispose(), [geometry]);
+  return (
+    <mesh geometry={geometry} renderOrder={-10}>
+      <meshBasicMaterial vertexColors side={THREE.BackSide} depthWrite={false} fog={false} />
+    </mesh>
+  );
+}
+
+/** Éclairage (base toujours lisible), ciel et disque solaire. */
+function SkyAndSun({ sun, now, colors }: { sun: SunState; now: Date; colors: ColorTokens }) {
+  const sky = useMemo(() => skyColors(sun, colors), [sun, colors]);
+  const hemisphereSky = useMemo(
+    () => sky.top.clone().lerp(new THREE.Color(colors.skyHorizon), 0.6),
+    [sky, colors.skyHorizon],
+  );
+  const grass = useMemo(() => new THREE.Color(colors.grass), [colors.grass]);
   const [dx, dy, dz] = sun.direction;
+  const disc = skyDiscDirection(now, HOME_AZIMUTH + Math.PI);
+  const distance = SKY_RADIUS * 0.85;
   return (
     <>
+      <SkyDome top={sky.top} horizon={sky.horizon} />
       <ambientLight intensity={sun.ambient} />
+      <hemisphereLight args={[hemisphereSky, grass, sun.hemisphere]} />
       <directionalLight
         position={[dx * 30, Math.max(dy, 0.05) * 30, dz * 30]}
         intensity={sun.intensity}
       />
-      {sun.elevation > 0.02 ? (
-        <mesh position={[dx * distance, dy * distance, dz * distance]}>
-          <sphereGeometry args={[extent * 0.12 + 1, 12, 12]} />
-          <meshBasicMaterial color={colors.sun} toneMapped={false} />
-        </mesh>
+      {disc ? (
+        <group position={[disc[0] * distance, disc[1] * distance, disc[2] * distance]}>
+          <mesh>
+            <sphereGeometry args={[distance * 0.07, 16, 16]} />
+            <meshBasicMaterial color={colors.sun} toneMapped={false} fog={false} />
+          </mesh>
+          <mesh>
+            <sphereGeometry args={[distance * 0.16, 16, 16]} />
+            <meshBasicMaterial
+              color={colors.sun}
+              transparent
+              opacity={0.28}
+              blending={THREE.AdditiveBlending}
+              depthWrite={false}
+              toneMapped={false}
+              fog={false}
+            />
+          </mesh>
+        </group>
       ) : null}
     </>
   );
 }
 
-/** Conteneur de batterie : coque translucide, repères à 25, 50 et 75 % et remplissage au niveau. */
+/** Anneau de sélection posé au sol autour d'un élément. */
+function SelectionRing({ radius, colors }: { radius: number; colors: ColorTokens }) {
+  return (
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.06, 0]}>
+      <ringGeometry args={[radius, radius + 0.35, 40]} />
+      <meshBasicMaterial color={colors.focus} side={THREE.DoubleSide} />
+    </mesh>
+  );
+}
+
+/** Conteneur de batterie : coque translucide, graduations et remplissage au niveau. */
 function BatteryContainer({
   position,
   level,
+  selected,
+  onSelect,
   colors,
 }: {
   position: [number, number, number];
   level: number | null;
+  selected: boolean;
+  onSelect: () => void;
   colors: ColorTokens;
 }) {
-  const WIDTH = 2.6;
-  const HEIGHT = 1.9;
-  const DEPTH = 1.4;
-  const inner = HEIGHT - 0.1;
+  const WIDTH = 4.2;
+  const HEIGHT = 2.8;
+  const DEPTH = 2.2;
+  const inner = HEIGHT - 0.2;
   const fill = level === null ? 0 : batteryFill(level);
   const low = level !== null && level < BATTERY_LOW_PCT;
   const shell = useMemo(() => new THREE.BoxGeometry(WIDTH, HEIGHT, DEPTH), []);
@@ -330,8 +425,8 @@ function BatteryContainer({
   const marks = useMemo(() => {
     const points: number[] = [];
     for (const share of [0.25, 0.5, 0.75]) {
-      const y = 0.05 + inner * share;
-      points.push(-WIDTH * 0.45, y, DEPTH / 2 + 0.02, WIDTH * 0.45, y, DEPTH / 2 + 0.02);
+      const y = 0.1 + inner * share;
+      points.push(-WIDTH * 0.45, y, DEPTH / 2 + 0.03, WIDTH * 0.45, y, DEPTH / 2 + 0.03);
     }
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute("position", new THREE.Float32BufferAttribute(points, 3));
@@ -346,9 +441,17 @@ function BatteryContainer({
     [shell, edges, marks],
   );
   return (
-    <group position={position}>
+    <group
+      position={position}
+      scale={selected ? 1.04 : 1}
+      onClick={(event) => {
+        event.stopPropagation();
+        onSelect();
+      }}
+    >
+      {selected ? <SelectionRing radius={3.4} colors={colors} /> : null}
       <mesh geometry={shell} position={[0, HEIGHT / 2, 0]}>
-        <meshStandardMaterial color={colors.surfaceRaised} transparent opacity={0.3} />
+        <meshStandardMaterial color={colors.surfaceRaised} transparent opacity={0.4} />
       </mesh>
       <lineSegments geometry={edges} position={[0, HEIGHT / 2, 0]}>
         <lineBasicMaterial color={colors.lineStrong} />
@@ -356,110 +459,141 @@ function BatteryContainer({
       <lineSegments geometry={marks}>
         <lineBasicMaterial color={colors.lineStrong} />
       </lineSegments>
+      {/* Couvercle et bornes : on reconnaît une batterie. */}
+      <mesh position={[0, HEIGHT + 0.08, 0]}>
+        <boxGeometry args={[WIDTH + 0.1, 0.16, DEPTH + 0.1]} />
+        <meshStandardMaterial color={colors.lineStrong} />
+      </mesh>
+      {[-1, 1].map((side) => (
+        <mesh key={side} position={[side * 1.2, HEIGHT + 0.3, 0]}>
+          <cylinderGeometry args={[0.22, 0.22, 0.3, 12]} />
+          <meshStandardMaterial color={colors.sun} />
+        </mesh>
+      ))}
       {fill > 0.005 ? (
-        <mesh position={[0, 0.05 + (inner * fill) / 2, 0]} scale={[1, fill, 1]}>
+        <mesh position={[0, 0.1 + (inner * fill) / 2, 0]} scale={[1, fill, 1]}>
           <boxGeometry args={[WIDTH * 0.86, inner, DEPTH * 0.7]} />
-          <meshStandardMaterial color={low ? colors.statusWarning : colors.primary} />
+          <meshStandardMaterial
+            color={low ? colors.statusWarning : colors.primary}
+            emissive={low ? colors.statusWarning : colors.primary}
+            emissiveIntensity={0.35}
+          />
         </mesh>
       ) : null}
     </group>
   );
 }
 
-/** Poste de raccordement au réseau : transformateur et pylône. */
+/** Poste de raccordement au réseau : transformateur, pylône et isolateurs. */
 function GridStation({
   position,
+  selected,
+  onSelect,
   colors,
 }: {
   position: [number, number, number];
+  selected: boolean;
+  onSelect: () => void;
   colors: ColorTokens;
 }) {
   return (
-    <group position={position}>
-      <mesh position={[0, 0.6, 0]}>
-        <boxGeometry args={[2, 1.2, 1.4]} />
+    <group
+      position={position}
+      scale={selected ? 1.04 : 1}
+      onClick={(event) => {
+        event.stopPropagation();
+        onSelect();
+      }}
+    >
+      {selected ? <SelectionRing radius={3.4} colors={colors} /> : null}
+      <mesh position={[0, 1, 0]}>
+        <boxGeometry args={[3.2, 2, 2.2]} />
         <meshStandardMaterial color={colors.grid} />
       </mesh>
-      <mesh position={[0, 1.3, 0]}>
-        <boxGeometry args={[2.2, 0.16, 1.6]} />
+      <mesh position={[0, 2.1, 0]}>
+        <boxGeometry args={[3.5, 0.2, 2.5]} />
         <meshStandardMaterial color={colors.lineStrong} />
       </mesh>
-      <mesh position={[0.6, 2.2, 0]}>
-        <boxGeometry args={[0.14, 3.4, 0.14]} />
+      {/* Pylône : mât, traverse et trois isolateurs. */}
+      <mesh position={[0.9, 4.1, 0]}>
+        <boxGeometry args={[0.22, 4, 0.22]} />
         <meshStandardMaterial color={colors.lineStrong} />
       </mesh>
-      <mesh position={[0.6, 3.6, 0]}>
-        <boxGeometry args={[1.6, 0.1, 0.1]} />
+      <mesh position={[0.9, 6, 0]}>
+        <boxGeometry args={[0.2, 0.2, 3]} />
         <meshStandardMaterial color={colors.lineStrong} />
       </mesh>
+      {[-1.2, 0, 1.2].map((z) => (
+        <mesh key={z} position={[0.9, 5.6, z]}>
+          <cylinderGeometry args={[0.18, 0.18, 0.7, 10]} />
+          <meshStandardMaterial color={colors.solarFrame} />
+        </mesh>
+      ))}
     </group>
   );
 }
 
-/** Particules de flux : un InstancedMesh par flux, animé sans état React. */
-function FlowParticles({
-  flows,
+/** Câble au sol d'un flux (épaisseur proportionnelle à la puissance) et particules qui y avancent. */
+function FlowLine({
+  flow,
   extent,
   colors,
 }: {
-  flows: EnergyFlow[];
+  flow: EnergyFlow;
   extent: number;
   colors: ColorTokens;
 }) {
-  const flowsRef = useRef(flows);
-  flowsRef.current = flows;
-  const meshes = useRef<Record<string, THREE.InstancedMesh | null>>({});
+  const mesh = useRef<THREE.InstancedMesh>(null);
   const dummy = useMemo(() => new THREE.Object3D(), []);
-  const nodes = useMemo(() => sceneNodes(extent), [extent]);
+  const curve = useMemo(() => {
+    const [from, to] = flowEndpoints(flow.id, extent);
+    const middle = new THREE.Vector3((from[0] + to[0]) / 2, 0.7, (from[2] + to[2]) / 2);
+    return new THREE.CatmullRomCurve3([
+      new THREE.Vector3(...from),
+      middle,
+      new THREE.Vector3(...to),
+    ]);
+  }, [flow.id, extent]);
+  // Géométrie du câble reconstruite seulement quand la proportion change d'un cran.
+  const step = Math.round(flow.share * 5);
+  const cable = useMemo(
+    () => new THREE.TubeGeometry(curve, 32, 0.1 + step * 0.06, 6),
+    [curve, step],
+  );
+  useEffect(() => () => cable.dispose(), [cable]);
+  // Couleur par destination : batterie ou réseau.
+  const color = flow.to === "battery" ? colors.primary : colors.grid;
+  const point = useMemo(() => new THREE.Vector3(), []);
   useFrame(({ clock }) => {
-    const point = (name: "panels" | "battery" | "grid"): [number, number, number] => {
-      if (name === "panels") return nodes.panels;
-      const base = name === "battery" ? nodes.battery : nodes.grid;
-      return [base[0], base[1] + 2.4, base[2]];
-    };
-    for (const slot of FLOW_SLOTS) {
-      const mesh = meshes.current[slot];
-      if (!mesh) continue;
-      const flow = flowsRef.current.find((f) => f.id === slot);
-      if (!flow) {
-        mesh.count = 0;
-        continue;
-      }
-      const from = point(flow.from);
-      const to = point(flow.to);
-      const count = Math.min(flow.particles, PARTICLES_PER_SLOT);
-      mesh.count = count;
-      for (let i = 0; i < count; i++) {
-        const t = (i / count + clock.elapsedTime * flow.speed) % 1;
-        dummy.position.set(
-          from[0] + (to[0] - from[0]) * t,
-          from[1] + (to[1] - from[1]) * t + Math.sin(Math.PI * t) * 1.2,
-          from[2] + (to[2] - from[2]) * t,
-        );
-        // Les particules grossissent en sortant et rétrécissent à l'arrivée : le sens se lit.
-        dummy.scale.setScalar(0.6 + 0.8 * Math.sin(Math.PI * t));
-        dummy.updateMatrix();
-        mesh.setMatrixAt(i, dummy.matrix);
-      }
-      mesh.instanceMatrix.needsUpdate = true;
+    const instanced = mesh.current;
+    if (!instanced) return;
+    const count = Math.min(flow.particles, PARTICLES_PER_SLOT);
+    instanced.count = count;
+    for (let i = 0; i < count; i++) {
+      const t = (i / count + clock.elapsedTime * flow.speed) % 1;
+      curve.getPoint(t, point);
+      dummy.position.copy(point);
+      dummy.position.y += 0.35;
+      // Grossit au départ, s'efface à l'arrivée : le sens se lit sans le mouvement.
+      dummy.scale.setScalar(0.6 + 0.6 * Math.sin(Math.PI * t));
+      dummy.updateMatrix();
+      instanced.setMatrixAt(i, dummy.matrix);
     }
+    instanced.instanceMatrix.needsUpdate = true;
   });
   return (
     <>
-      {FLOW_SLOTS.map((slot) => (
-        <instancedMesh
-          key={slot}
-          ref={(mesh: THREE.InstancedMesh | null) => {
-            if (mesh) mesh.count = 0;
-            meshes.current[slot] = mesh;
-          }}
-          args={[undefined, undefined, PARTICLES_PER_SLOT]}
-          frustumCulled={false}
-        >
-          <sphereGeometry args={[0.16, 6, 6]} />
-          <meshBasicMaterial color={slot === "batteryToGrid" ? colors.primary : colors.sun} />
-        </instancedMesh>
-      ))}
+      <mesh geometry={cable}>
+        <meshStandardMaterial color={color} transparent opacity={0.55} />
+      </mesh>
+      <instancedMesh
+        ref={mesh}
+        args={[undefined, undefined, PARTICLES_PER_SLOT]}
+        frustumCulled={false}
+      >
+        <sphereGeometry args={[0.38, 8, 8]} />
+        <meshBasicMaterial color={color} toneMapped={false} />
+      </instancedMesh>
     </>
   );
 }
@@ -475,6 +609,8 @@ export default function Park3DScene({
   flows = [],
   batteryLevel = null,
   irradiance,
+  selectedNode = null,
+  onSelectNode,
 }: Park3DSceneProps) {
   const { extent } = scene;
   // Le suiveur tourne autour de l'axe nord-sud (z) : un angle vers l'ouest (+x) penche la face vers +x.
@@ -483,12 +619,12 @@ export default function Park3DScene({
   const sun = useMemo(() => sunState(now, irradiance), [now, irradiance]);
   const shadow = useMemo(() => simulatedShadow(sun), [sun]);
   const shadowColor = useMemo(
-    () => new THREE.Color(colors.mapGround).multiplyScalar(0.4),
-    [colors.mapGround],
+    () => new THREE.Color(colors.grass).multiplyScalar(0.35),
+    [colors.grass],
   );
   const resources = usePanelResources(colors);
   const nodes = useMemo(() => sceneNodes(extent), [extent]);
-  const groundSize = extent * 2 + 24;
+  const groundSize = 1200;
 
   const controls = useRef<CameraControls>({
     current: introView(extent),
@@ -580,12 +716,12 @@ export default function Park3DScene({
 
   return (
     <View style={styles.fill} {...gestures} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
-      <Canvas camera={{ position: cameraPosition(controls.current.current), fov: 45 }}>
+      <Canvas camera={{ position: cameraPosition(controls.current.current), fov: 55, far: 2000 }}>
         <CameraRig controls={controls} extent={extent} />
-        <Sun sun={sun} colors={colors} extent={extent} />
+        <SkyAndSun sun={sun} now={now} colors={colors} />
         <mesh rotation={[-Math.PI / 2, 0, 0]}>
           <planeGeometry args={[groundSize, groundSize]} />
-          <meshStandardMaterial color={colors.mapGround} />
+          <meshStandardMaterial color={colors.grass} />
         </mesh>
         {scene.panels.map((panel) => (
           <PanelModel
@@ -600,9 +736,22 @@ export default function Park3DScene({
             onSelect={onSelect}
           />
         ))}
-        <BatteryContainer position={nodes.battery} level={batteryLevel} colors={colors} />
-        <GridStation position={nodes.grid} colors={colors} />
-        <FlowParticles flows={flows} extent={extent} colors={colors} />
+        <BatteryContainer
+          position={nodes.battery}
+          level={batteryLevel}
+          selected={selectedNode === "battery"}
+          onSelect={() => onSelectNode?.("battery")}
+          colors={colors}
+        />
+        <GridStation
+          position={nodes.grid}
+          selected={selectedNode === "grid"}
+          onSelect={() => onSelectNode?.("grid")}
+          colors={colors}
+        />
+        {flows.map((flow) => (
+          <FlowLine key={flow.id} flow={flow} extent={extent} colors={colors} />
+        ))}
       </Canvas>
     </View>
   );

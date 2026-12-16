@@ -1,5 +1,10 @@
 import {
   batteryFill,
+  batteryState,
+  flowEndpoints,
+  gridShare,
+  MAX_FLOW_SPEED,
+  MIN_FLOW_SPEED,
   describeEnergy,
   energyFlows,
   MAX_PARTICLES_PER_FLOW,
@@ -64,5 +69,33 @@ describe("flux d'énergie de la vue 3D", () => {
       "Batterie à 20 %, en décharge à 300 watts. Réseau : aucune injection.",
     );
     expect(describeEnergy(50, { batteryPower: 0, gridPower: 0 })).toContain("au repos");
+  });
+
+  it("la vitesse reste lente et bornée, plus rapide quand la puissance monte", () => {
+    const slow = energyFlows({ batteryPower: 100, gridPower: 0 }, PEAK)[0]!;
+    const fast = energyFlows({ batteryPower: 99999, gridPower: 0 }, PEAK)[0]!;
+    expect(slow.speed).toBeGreaterThanOrEqual(MIN_FLOW_SPEED);
+    expect(fast.speed).toBeCloseTo(MAX_FLOW_SPEED);
+    expect(fast.speed).toBeGreaterThan(slow.speed);
+    expect(MAX_FLOW_SPEED).toBeLessThanOrEqual(0.2);
+  });
+
+  it("état de la batterie et part de production injectée", () => {
+    expect(batteryState(500)).toBe("charge");
+    expect(batteryState(-500)).toBe("discharge");
+    expect(batteryState(3)).toBe("idle");
+    expect(gridShare(500, 2000)).toBe(25);
+    expect(gridShare(3000, 2000)).toBe(100);
+    expect(gridShare(100, 0)).toBeNull();
+  });
+
+  it("les câbles relient le centre du parc aux éléments, au ras du sol", () => {
+    for (const id of ["panelsToBattery", "batteryToGrid", "panelsToGrid"] as const) {
+      const [from, to] = flowEndpoints(id, 20);
+      expect(from[1]).toBeLessThan(1);
+      expect(to[1]).toBeLessThan(1);
+      expect(from).not.toEqual(to);
+    }
+    expect(flowEndpoints("panelsToBattery", 20)[1][0]).toBeLessThan(-20);
   });
 });

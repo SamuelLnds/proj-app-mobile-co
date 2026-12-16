@@ -21,15 +21,18 @@ export interface CameraLimits {
 export const CAMERA_TARGET: [number, number, number] = [0, 0.6, 0];
 /** Plancher de la hauteur de la caméra (m) : jamais sous le sol. */
 export const MIN_CAMERA_HEIGHT = 0.5;
+/** Azimut de la vue de départ (rad) : sud-sud-est. */
+export const HOME_AZIMUTH = 0.55;
 /** Radians de rotation par pixel de glissement. */
 const ORBIT_SPEED = 0.008;
 
 export function cameraLimits(extent: number): CameraLimits {
   return {
-    minElevation: 0.12,
+    // Environ 15° : la caméra ne descend jamais jusqu'à l'horizon.
+    minElevation: 0.27,
     maxElevation: 1.45,
-    minDistance: Math.max(extent * 0.6, 6),
-    maxDistance: extent * 3.5 + 10,
+    minDistance: Math.max(extent * 0.5, 6),
+    maxDistance: extent * 4 + 20,
   };
 }
 
@@ -47,7 +50,7 @@ export function clampView(view: CameraView, limits: CameraLimits): CameraView {
 /** Vue de départ : en plongée depuis le sud-est (celle de la vue 3D d'origine). */
 export function homeView(extent: number): CameraView {
   return clampView(
-    { azimuth: Math.atan2(0.9, 1.1), elevation: 0.54, distance: extent * 1.66 },
+    { azimuth: HOME_AZIMUTH, elevation: 0.42, distance: (extent + 5) * 1.6 },
     cameraLimits(extent),
   );
 }

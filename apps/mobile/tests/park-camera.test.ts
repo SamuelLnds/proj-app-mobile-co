@@ -25,6 +25,8 @@ describe("caméra de la vue 3D", () => {
     let view = homeView(extent);
     view = orbit(view, 0, -100000, limits);
     expect(view.elevation).toBe(limits.minElevation);
+    // Au moins 15° : la caméra ne rase jamais l'horizon.
+    expect(limits.minElevation).toBeGreaterThanOrEqual(0.26);
     expect(cameraPosition(view)[1]).toBeGreaterThanOrEqual(MIN_CAMERA_HEIGHT);
     view = orbit(view, 0, 100000, limits);
     expect(view.elevation).toBe(limits.maxElevation);
