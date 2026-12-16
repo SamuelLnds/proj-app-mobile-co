@@ -1322,8 +1322,8 @@ Issues ajoutées le 6 novembre 2026 suite à la décision [D020](../journal/deci
 - Fiche de décision si le choix engage l'identité du projet.
 
 **Critères d'acceptation :**
-- [ ] La charte graphique décrit le logo et ses déclinaisons ; la source SVG est versionnée.
-- [ ] Plus aucune image du modèle Expo dans `apps/mobile/assets/images/`.
+- [x] La charte graphique décrit le logo et ses déclinaisons ; la source SVG est versionnée.
+- [x] Plus aucune image du modèle Expo dans `apps/mobile/assets/images/`.
 - [ ] Sur le téléphone (APK `preview` reconstruit), l'icône, l'icône adaptative (masques rond et carré) et l'écran de démarrage montrent le logo, lisible en thème clair et sombre.
 - [ ] L'icône reste reconnaissable à petite taille (48 px) et en monochrome (icônes à thème d'Android 13+).
 
