@@ -521,7 +521,7 @@ M2 (données) et M8 (interface) avancent en parallèle après le socle ; M3 et M
 **Critères d'acceptation :**
 - [x] Le statut `online` apparaît sur le broker au démarrage (vérifié avec un client MQTT) : vérifié le 15 décembre sur le VPS, l'API (abonnée au broker) passe l'objet « en ligne » à la connexion de l'ESP32 de Wokwi.
 - [x] L'arrêt brutal de la simulation fait apparaître `offline` : vérifié le 15 décembre, alerte `device_offline` ouverte 2 à 4 s après l'arrêt de Wokwi, notification reçue sur le téléphone.
-- [ ] Une coupure puis un retour du réseau rétablissent la connexion sans redémarrage.
+- [x] Une coupure puis un retour du réseau rétablissent la connexion sans redémarrage.
 
 **Dépend de :** #11, #19, #65 · **Références :** [Cartographie, section 6](03-cartographie-technique.md)
 
@@ -781,8 +781,8 @@ M2 (données) et M8 (interface) avancent en parallèle après le socle ; M3 et M
 **À faire :** modèle de batterie (capacité 10 000 Wh, facteur de temps 60) mis à jour chaque seconde ; relais de charge et d'injection ; barre de LED proportionnelle au niveau ; valeurs réelles publiées dans `SiteMeasurement`.
 
 **Critères d'acceptation :**
-- [ ] Avec 3 000 W vers la batterie, le niveau passe de 20 % à 95 % en environ 2 à 3 minutes réelles.
-- [ ] Les relais et la barre de LED reflètent les flux et le niveau.
+- [x] Avec 3 000 W vers la batterie, le niveau passe de 20 % à 95 % en environ 2 à 3 minutes réelles.
+- [x] Les relais et la barre de LED reflètent les flux et le niveau.
 
 **Dépend de :** #21 · **Références :** [UML, section 7](02-uml.md)
 
@@ -793,7 +793,7 @@ M2 (données) et M8 (interface) avancent en parallèle après le socle ; M3 et M
 **À faire :** implémenter exactement le logigramme de la section 7 de l'UML : modes `manual`, `automatic`, `discharge`, limites `battery_full`, `battery_low`, `charge_limit`.
 
 **Critères d'acceptation :**
-- [ ] Chaque ligne du tableau « statut renvoyé » de la section 7 est vérifiée dans Wokwi (scénario documenté dans la pull request).
+- [x] Chaque ligne du tableau « statut renvoyé » de la section 7 est vérifiée dans Wokwi (scénario documenté dans la pull request).
 - [x] La fonction de calcul est séparée des entrées-sorties, pour pouvoir être testée : `applyControl` dans `include/control.h`, sans entrée-sortie, testé sur le poste par `test/control/` contre l'algorithme du simulateur.
 
 **Dépend de :** #38 · **Références :** [UML, section 7](02-uml.md)
@@ -805,9 +805,9 @@ M2 (données) et M8 (interface) avancent en parallèle après le socle ; M3 et M
 **À faire :** abonnement à `solar/SITE01/setpoint` (QoS 1) ; validation du message ; application ; publication d'un `ControlState` (retained, QoS 1) à la réception et à chaque changement de part appliquée ou de raison.
 
 **Critères d'acceptation :**
-- [ ] Une consigne invalide produit `rejected` / `invalid_setpoint`.
-- [ ] Après une reconnexion, la consigne retained est appliquée.
-- [ ] Les messages respectent le schéma `ControlState`.
+- [x] Une consigne invalide produit `rejected` / `invalid_setpoint`.
+- [x] Après une reconnexion, la consigne retained est appliquée.
+- [x] Les messages respectent le schéma `ControlState`.
 
 **Dépend de :** #39 · **Références :** [Cartographie, section 6.2](03-cartographie-technique.md), [UML, séquences 4.3 et 4.4](02-uml.md)
 
@@ -1198,9 +1198,9 @@ Issues ajoutées le 6 novembre 2026 suite à la décision [D020](../journal/deci
 **À faire :** dans la vue Liste de l'écran Carte, section « Panneaux à positionner » (code, dernière production ; la date de détection n'est pas conservée par le modèle de données) ; bouton « Placer ici » qui demande l'autorisation de localisation (`expo-location`), affiche la position et sa précision, puis envoie le `PATCH` ; formulaire pour corriger le nom et la puissance ; suppression avec confirmation. Actions masquées pour un `viewer`.
 
 **Critères d'acceptation :**
-- [ ] Un panneau ajouté au simulateur (`EXTRA_PANELS`) apparaît dans la section, puis sur la carte une fois placé.
-- [ ] Refus de la localisation : message expliquant comment l'autoriser, aucune erreur bloquante.
-- [ ] Conforme à la maquette « Carte · liste et panneaux à positionner ».
+- [x] Un panneau ajouté au simulateur (`EXTRA_PANELS`) apparaît dans la section, puis sur la carte une fois placé.
+- [x] Refus de la localisation : message expliquant comment l'autoriser, aucune erreur bloquante.
+- [x] Conforme à la maquette « Carte · liste et panneaux à positionner ».
 
 **Dépend de :** #35, #61, #73 · **Références :** [UML, UC17](02-uml.md), maquettes (#2)
 
