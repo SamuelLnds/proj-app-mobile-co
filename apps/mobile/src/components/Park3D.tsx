@@ -1,4 +1,5 @@
-import type { PanelSummary } from "@solar/contracts";
+import type { LatestMeasurement, PanelSummary } from "@solar/contracts";
+import { DEMO_SITE_PEAK_POWER_W } from "@solar/contracts";
 import {
   Component,
   lazy,
@@ -11,6 +12,7 @@ import {
 import { StyleSheet, Text, View } from "react-native";
 
 import { radius, spacing, typography, useTheme } from "../theme";
+import { describeEnergy, energyFlows } from "../utils/park-flows";
 import { parkScene } from "../utils/park-layout";
 import type { Park3DSceneProps } from "./Park3DScene";
 import { describeAngle } from "./TrackerCard";
@@ -45,19 +47,40 @@ type Park3DProps = {
   onSelect: (panel: PanelSummary) => void;
   /** Angle du suiveur (bonus #59) : tous les panneaux sont inclinés d'autant ; absent, à plat. */
   trackerAngle?: number;
+  /** Dernière mesure du site (bonus #154) : soleil, niveau de la batterie et flux d'énergie. */
+  measurement?: LatestMeasurement | null;
+  /** Puissance crête du site (W), référence de la proportion des flux. */
+  peakPowerW?: number;
 };
 
 /**
- * Vue 3D du parc (bonus #58, D013) : les panneaux positionnés, colorés selon leur statut ;
- * toucher un panneau le sélectionne. Elle n'apporte aucune information de plus que le plan et la
+ * Vue 3D du parc (bonus #58 et #154, D013) : panneaux détaillés, soleil, flux d'énergie, caméra
+ * orbitale ; toucher un panneau le sélectionne. Elle n'apporte aucune information de plus que le plan et la
  * liste : le lecteur d'écran est renvoyé vers la vue Liste.
  */
-export function Park3D({ panels, selectedId, onSelect, trackerAngle }: Park3DProps) {
+export function Park3D({
+  panels,
+  selectedId,
+  onSelect,
+  trackerAngle,
+  measurement,
+  peakPowerW = DEMO_SITE_PEAK_POWER_W,
+}: Park3DProps) {
   const { colors } = useTheme();
   // Un composant chargé à la demande par affichage : un échec n'est pas gardé pour la suite
   // (le module lui-même reste en cache une fois chargé).
   const [Scene] = useState(() => lazy(() => park3dLoader.load()));
   const scene = useMemo(() => parkScene(panels), [panels]);
+  const flows = useMemo(
+    () =>
+      measurement
+        ? energyFlows(
+            { batteryPower: measurement.batteryPower, gridPower: measurement.gridPower },
+            peakPowerW,
+          )
+        : [],
+    [measurement, peakPowerW],
+  );
   const counts = {
     alert: scene.panels.filter((p) => p.status === "alert").length,
     noData: scene.panels.filter((p) => p.status === "no_data").length,
@@ -66,6 +89,12 @@ export function Park3D({ panels, selectedId, onSelect, trackerAngle }: Park3DPro
     `Vue 3D du parc : ${scene.panels.length} panneaux, dont ${counts.alert} en alerte et ` +
     `${counts.noData} sans données.` +
     (trackerAngle !== undefined ? ` Panneaux ${describeAngle(trackerAngle)}.` : "") +
+    (measurement
+      ? ` ${describeEnergy(measurement.batteryLevel, {
+          batteryPower: measurement.batteryPower,
+          gridPower: measurement.gridPower,
+        })}`
+      : "") +
     " Les mêmes informations sont dans la vue Liste.";
   const message = (text: string) => (
     <View style={[styles.message, { backgroundColor: colors.mapGround }]}>
@@ -91,6 +120,9 @@ export function Park3D({ panels, selectedId, onSelect, trackerAngle }: Park3DPro
             colors={colors}
             selectedId={selectedId}
             trackerAngle={trackerAngle ?? 0}
+            flows={flows}
+            batteryLevel={measurement?.batteryLevel ?? null}
+            irradiance={measurement?.irradiance}
             onSelect={(id) => {
               const panel = panels.find((p) => p.id === id);
               if (panel) onSelect(panel);

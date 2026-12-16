@@ -320,6 +320,8 @@ export default function MapScreen() {
               selectedId={selectedPanel?.id ?? null}
               onSelect={setSelected}
               trackerAngle={site.data?.trackerState?.angle}
+              measurement={site.data?.latestMeasurement}
+              peakPowerW={site.data?.peakPowerW}
             />
           ) : placed.length ? (
             <ParkPlan
