@@ -9,12 +9,13 @@ import * as THREE from "three";
 
 import type { ColorTokens } from "../theme/tokens";
 import {
-  CAMERA_TARGET,
+  CAMERA_FOV_DEG,
+  cameraTarget,
+  homeAzimuth,
   cameraLimits,
   cameraPosition,
   clampView,
   dampView,
-  HOME_AZIMUTH,
   homeView,
   introView,
   orbit,
@@ -38,13 +39,11 @@ import {
   sunState,
   type SunState,
 } from "../utils/park-sun";
+import { TABLE_AXIS_HEIGHT, TABLE_DEPTH, TABLE_WIDTH } from "../utils/park-tracker";
 
-/** Panneau : table de deux modules (4,5 m × 1,3 m) inclinée de 30° vers le sud, à 1,2 m du sol. */
-const PANEL_TILT = Math.PI / 6;
-const PANEL_HEIGHT = 1.2;
-/** Table de deux modules côte à côte (m). */
-const TABLE_WIDTH = 4.5;
-const TABLE_DEPTH = 1.3;
+/** Panneau : table de deux modules sur un suiveur mono-axe nord-sud, sans autre inclinaison. */
+/** Hauteur de l'axe du suiveur : table à plat le long de l'axe nord-sud, seule la rotation compte. */
+const PANEL_HEIGHT = TABLE_AXIS_HEIGHT;
 /** Glissement (px) à partir duquel un doigt devient un geste d'orbite et non un appui. */
 const MOVE_SLOP = 6;
 /** Durée (ms) et distance (px) maximales d'un appui, et délai maximal entre deux appuis. */
@@ -103,15 +102,17 @@ function CameraRig({
     // Arrivée lente à l'ouverture, puis suivi plus nerveux des gestes.
     const rate = clock.elapsedTime < 1.8 ? 2.4 : 10;
     c.current = dampView(c.current, c.target, delta, rate);
-    const [x, y, z] = cameraPosition(c.current);
+    const target = cameraTarget(extent);
+    const [x, y, z] = cameraPosition(c.current, target);
     camera.position.set(x, y, z);
-    camera.lookAt(CAMERA_TARGET[0], CAMERA_TARGET[1], CAMERA_TARGET[2]);
+    camera.lookAt(target[0], target[1], target[2]);
   });
   return null;
 }
 
 interface PanelResources {
   poleGeometry: THREE.CylinderGeometry;
+  tubeGeometry: THREE.CylinderGeometry;
   frameGeometry: THREE.BoxGeometry;
   cellsGeometry: THREE.BoxGeometry;
   gridGeometry: THREE.BufferGeometry;
@@ -121,7 +122,7 @@ interface PanelResources {
   shadowMaterials: Map<string, THREE.MeshBasicMaterial>;
 }
 
-/** Lignes séparant les cellules d'un module (deux modules, 12 colonnes × 6 rangées), en un seul objet. */
+/** Lignes séparant les cellules d'un module (deux modules, 10 colonnes × 6 rangées), en un seul objet. */
 function cellLines(width: number, depth: number, columns: number, rows: number) {
   const points: number[] = [];
   for (let i = 0; i <= columns; i++) {
@@ -141,10 +142,11 @@ function cellLines(width: number, depth: number, columns: number, rows: number) 
 function usePanelResources(colors: ColorTokens): PanelResources {
   const geometries = useMemo(
     () => ({
-      poleGeometry: new THREE.CylinderGeometry(0.07, 0.09, PANEL_HEIGHT, 8),
+      poleGeometry: new THREE.CylinderGeometry(0.08, 0.11, PANEL_HEIGHT, 8),
       frameGeometry: new THREE.BoxGeometry(TABLE_WIDTH, 0.08, TABLE_DEPTH),
       cellsGeometry: new THREE.BoxGeometry(TABLE_WIDTH - 0.3, 0.03, TABLE_DEPTH - 0.2),
-      gridGeometry: cellLines(TABLE_WIDTH - 0.3, TABLE_DEPTH - 0.2, 12, 6),
+      tubeGeometry: new THREE.CylinderGeometry(0.1, 0.1, TABLE_DEPTH + 1.1, 8),
+      gridGeometry: cellLines(TABLE_WIDTH - 0.3, TABLE_DEPTH - 0.2, 10, 6),
       shadowGeometry: new THREE.PlaneGeometry(TABLE_WIDTH, TABLE_DEPTH),
     }),
     [],
@@ -249,18 +251,25 @@ function PanelModel({
           scale={[shadow.stretch, 1, 1]}
         />
       ) : null}
-      {[-1.3, 1.3].map((x) => (
+      {/* Deux poteaux (au nord et au sud) portent le tube de torsion horizontal. */}
+      {[-1, 1].map((side) => (
         <mesh
-          key={x}
+          key={side}
           geometry={resources.poleGeometry}
           material={resources.poleMaterial}
-          position={[x, PANEL_HEIGHT / 2, 0]}
+          position={[0, PANEL_HEIGHT / 2, (side * (TABLE_DEPTH + 0.7)) / 2]}
         />
       ))}
+      <mesh
+        geometry={resources.tubeGeometry}
+        material={resources.poleMaterial}
+        position={[0, PANEL_HEIGHT, 0]}
+        rotation={[Math.PI / 2, 0, 0]}
+      />
       <group
         ref={tracker}
         position={[0, PANEL_HEIGHT + baseLift, 0]}
-        rotation={[PANEL_TILT, 0, trackerRotation]}
+        rotation={[0, 0, trackerRotation]}
         scale={selected ? 1.08 : 1}
       >
         <mesh geometry={resources.frameGeometry}>
@@ -347,7 +356,17 @@ function SkyDome({ top, horizon }: { top: THREE.Color; horizon: THREE.Color }) {
 }
 
 /** Éclairage (base toujours lisible), ciel et disque solaire. */
-function SkyAndSun({ sun, now, colors }: { sun: SunState; now: Date; colors: ColorTokens }) {
+function SkyAndSun({
+  sun,
+  now,
+  colors,
+  trackerAngle,
+}: {
+  sun: SunState;
+  now: Date;
+  colors: ColorTokens;
+  trackerAngle: number;
+}) {
   const sky = useMemo(() => skyColors(sun, colors), [sun, colors]);
   const hemisphereSky = useMemo(
     () => sky.top.clone().lerp(new THREE.Color(colors.skyHorizon), 0.6),
@@ -355,7 +374,7 @@ function SkyAndSun({ sun, now, colors }: { sun: SunState; now: Date; colors: Col
   );
   const grass = useMemo(() => new THREE.Color(colors.grass), [colors.grass]);
   const [dx, dy, dz] = sun.direction;
-  const disc = skyDiscDirection(now, HOME_AZIMUTH + Math.PI);
+  const disc = skyDiscDirection(now, homeAzimuth(trackerAngle) + Math.PI);
   const distance = SKY_RADIUS * 0.85;
   return (
     <>
@@ -369,15 +388,15 @@ function SkyAndSun({ sun, now, colors }: { sun: SunState; now: Date; colors: Col
       {disc ? (
         <group position={[disc[0] * distance, disc[1] * distance, disc[2] * distance]}>
           <mesh>
-            <sphereGeometry args={[distance * 0.07, 16, 16]} />
+            <sphereGeometry args={[distance * 0.05, 16, 16]} />
             <meshBasicMaterial color={colors.sun} toneMapped={false} fog={false} />
           </mesh>
           <mesh>
-            <sphereGeometry args={[distance * 0.16, 16, 16]} />
+            <sphereGeometry args={[distance * 0.075, 16, 16]} />
             <meshBasicMaterial
               color={colors.sun}
               transparent
-              opacity={0.28}
+              opacity={0.16}
               blending={THREE.AdditiveBlending}
               depthWrite={false}
               toneMapped={false}
@@ -627,16 +646,25 @@ export default function Park3DScene({
   const groundSize = 1200;
 
   const controls = useRef<CameraControls>({
-    current: introView(extent),
-    target: homeView(extent),
+    current: introView(extent, trackerAngle),
+    target: homeView(extent, trackerAngle),
   });
   const extentRef = useRef(extent);
   extentRef.current = extent;
+  const trackerRef = useRef(trackerAngle);
+  trackerRef.current = trackerAngle;
+  // Tant que personne n'a touché la caméra, la vue de départ suit l'angle du suiveur (qui arrive
+  // après le premier affichage) et l'étendue du parc.
+  const touched = useRef(false);
+  useEffect(() => {
+    if (!touched.current) controls.current.target = homeView(extent, trackerAngle);
+  }, [extent, trackerAngle]);
 
   const gestures = useMemo(() => {
     // Dernier état des doigts : nombre, position (un doigt) ou écartement (deux doigts).
     const last = { count: 0, x: 0, y: 0, pinch: 0 };
     const follow = (event: GestureResponderEvent) => {
+      touched.current = true;
       const touches = touchPoint(event);
       const c = controls.current;
       const limits = cameraLimits(extentRef.current);
@@ -705,7 +733,7 @@ export default function Park3DScene({
       at - t.lastAt < DOUBLE_TAP_MS &&
       Math.hypot(t.x - t.lastX, t.y - t.lastY) < DOUBLE_TAP_DISTANCE
     ) {
-      controls.current.target = homeView(extentRef.current);
+      controls.current.target = homeView(extentRef.current, trackerRef.current);
       t.lastAt = 0;
     } else {
       t.lastAt = at;
@@ -716,9 +744,15 @@ export default function Park3DScene({
 
   return (
     <View style={styles.fill} {...gestures} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
-      <Canvas camera={{ position: cameraPosition(controls.current.current), fov: 55, far: 2000 }}>
+      <Canvas
+        camera={{
+          position: cameraPosition(controls.current.current, cameraTarget(extent)),
+          fov: CAMERA_FOV_DEG,
+          far: 2000,
+        }}
+      >
         <CameraRig controls={controls} extent={extent} />
-        <SkyAndSun sun={sun} now={now} colors={colors} />
+        <SkyAndSun sun={sun} now={now} colors={colors} trackerAngle={trackerAngle} />
         <mesh rotation={[-Math.PI / 2, 0, 0]}>
           <planeGeometry args={[groundSize, groundSize]} />
           <meshStandardMaterial color={colors.grass} />

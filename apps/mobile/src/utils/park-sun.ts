@@ -1,5 +1,7 @@
 // Soleil de la vue 3D (bonus #154, D013) : fonctions pures, la scène ne fait que les afficher.
 
+import { TABLE_AXIS_HEIGHT } from "./park-tracker";
+
 /** Heure locale du lever (h) : arc simplifié, identique tous les jours. */
 export const SUNRISE_H = 6;
 /** Heure locale du coucher (h). */
@@ -91,7 +93,7 @@ export interface SimulatedShadow {
 }
 
 /** Hauteur de référence (m) du plan du panneau, pour décaler son ombre. */
-const SHADOW_CASTER_HEIGHT = 0.9;
+const SHADOW_CASTER_HEIGHT = TABLE_AXIS_HEIGHT;
 const SHADOW_MAX_OPACITY = 0.55;
 const SHADOW_MAX_STRETCH = 3.5;
 
@@ -149,7 +151,7 @@ export function skyDiscDirection(date: Date, heading: number): [number, number, 
   const t = (h - SUNRISE_H) / (SUNSET_H - SUNRISE_H);
   // Le matin à droite (est), le soir à gauche (ouest) de la vue.
   const yaw = heading - (0.5 - t) * 0.8;
-  const elevation = 0.1 + 0.05 * Math.sin(Math.PI * t);
+  const elevation = 0.08 + 0.025 * Math.sin(Math.PI * t);
   const horizontal = Math.cos(elevation);
   return [Math.sin(yaw) * horizontal, Math.sin(elevation), Math.cos(yaw) * horizontal];
 }
