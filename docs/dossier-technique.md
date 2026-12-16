@@ -1,19 +1,17 @@
 # Dossier technique
 
-Ce dossier rassemble les éléments techniques du projet pour la soutenance. La conception détaillée reste dans [`conception/`](conception/README.md) et les choix dans le [journal des décisions](journal/README.md). Ce dossier ne couvre que la performance et la robustesse côté app. Les autres parties existent ailleurs (#55, terminée) : installation et exploitation dans le [README](../README.md) et [`infra/README.md`](../infra/README.md), architecture et processus dans la [synthèse](synthese-projet.md) et la [cartographie technique](conception/03-cartographie-technique.md), sécurité dans le [dossier sécurité](dossier-securite.md).
+Ce dossier montre, chiffres et essais à l'appui, que le système tient ses objectifs de performance et qu'il encaisse les pannes prévisibles sans fausse alerte ni perte de contrôle. L'architecture et les choix sont présentés dans la [synthèse](synthese-projet.md), la conception détaillée dans [`conception/`](conception/README.md), l'installation dans le [README](../README.md) et [`infra/README.md`](../infra/README.md), la sécurité dans le [dossier sécurité](dossier-securite.md).
 
-## Performance
+## 1. Méthode de mesure
 
-Indicateurs tirés de la télémétrie que le système enregistre déjà ([#110](conception/04-besoins-fonctionnels.md)) : aucune table, aucune route ni aucune dépendance n'a été ajoutée, seulement des requêtes en lecture sur les données existantes.
-
-### Recalculer les indicateurs
+Les indicateurs sont tirés de la télémétrie que le système enregistre déjà : aucune table, aucune route ni aucune dépendance n'a été ajoutée pour les obtenir, seulement des requêtes en lecture sur les données existantes.
 
 ```powershell
-pnpm perf:report -- --from 2026-11-27T10:00:00Z --to 2026-11-27T11:00:00Z --log api.log
+pnpm perf:report -- --from 2026-12-15T09:00:00Z --to 2026-12-15T14:00:00Z --log api.log
 ```
 
 - `--from`, `--to` : période étudiée (ISO 8601) ; par défaut, les dernières 24 heures.
-- `--log` (facultatif) : journal de l'API au format JSON, pour les temps de réponse. Fastify écrit du JSON hors développement : lancer l'API avec `NODE_ENV=production` et rediriger sa sortie, par exemple `$env:NODE_ENV="production"; pnpm --filter api dev > api.log`. Sur le VPS (#54), l'API tourne sous systemd et son journal convient tel quel : `journalctl -u solar-api --since "2026-12-15 10:00" -o cat > /tmp/api.log`, puis `node infra/perf/report.mjs ... --log /tmp/api.log` depuis `/opt/solar`.
+- `--log` (facultatif) : journal de l'API au format JSON, pour les temps de réponse. Sur le VPS, l'API tourne sous systemd et son journal convient tel quel : `journalctl -u solar-api --since "2026-12-15 10:00" -o cat > /tmp/api.log`, puis `node infra/perf/report.mjs ... --log /tmp/api.log` depuis `/opt/solar`. En local, lancer l'API avec `NODE_ENV=production` pour qu'elle écrive du JSON.
 
 La commande exécute [`infra/perf/indicators.sql`](../infra/perf/indicators.sql) avec `psql` dans le conteneur de la base (lecture seule), puis lit le journal avec [`infra/perf/report.mjs`](../infra/perf/report.mjs). Elle n'affiche aucun secret.
 
@@ -27,38 +25,64 @@ La commande exécute [`infra/perf/indicators.sql`](../infra/perf/indicators.sql)
 | Volume stocké | Lignes et taille de chaque hypertable (`hypertable_size`) | Rétention de 30 jours |
 | Temps de réponse de l'API | `responseTime` du journal Fastify, par route : médiane et 95e centile | |
 
-### Valeurs mesurées
+## 2. Résultats sur le VPS
 
-Session locale du 27 novembre 2026 (poste de développement Windows, Docker Desktop, API et simulateur en mode objet du site, enrôlé par certificat, sans Wokwi ni tunnel), sur la journée :
-
-| Indicateur | Valeur | Attendu |
-|---|---|---|
-| Écart entre mesures du site | 5,04 s en médiane et au 95e centile, aucune manquante (session courte, 5 mesures) | 5 s |
-| Écart entre mesures des panneaux | 10,01 s en médiane, 10,02 s au 95e centile, aucune manquante (20 panneaux, environ 4 000 mesures) | 10 s |
-| Détection d'un objet hors ligne | 65 s, après la révocation de l'objet simulé | moins de 70 s |
-| Temps de réponse de l'API | `GET /v1/health` 2,3 ms (médiane), 8 ms (95e centile) ; `GET /v1/sites` sans jeton 0,7 ms ; `GET /v1/enrollments/{fingerprint}` 14 ms | |
-| Volume | `panel_measurements` 4 080 lignes, 616 kB ; `site_measurements` 56 kB | |
-| Latence des consignes | aucune consigne sur la période | moins de 30 s |
-
-**Limites** : cette session est courte et locale. Les valeurs à présenter seront celles d'une session de démonstration sur le VPS (#54), avec l'ESP32 de Wokwi et des consignes envoyées depuis l'app, recalculées par la même commande. Avec Wokwi, l'écart entre mesures du site sera plus grand que 5 s : l'ESP32 est simulé plus lentement que le temps réel (environ 50 %, voir le README du firmware).
-
-Session sur le VPS du 15 décembre 2026, de 10 h à 15 h (heure de Paris) : API, base et broker déployés (#54), objet du site joué d'abord par le simulateur, puis par l'ESP32 de Wokwi à partir de 14 h 22, app installée depuis l'APK `preview`.
+Session du 15 décembre 2026, de 10 h à 15 h (heure de Paris) : API, base et broker sur le VPS ; objet du site joué d'abord par le simulateur, puis par l'ESP32 de Wokwi à partir de 14 h 22 ; app installée depuis l'APK.
 
 | Indicateur | Valeur | Attendu |
 |---|---|---|
 | Latence des consignes | 2 consignes appliquées, 0,01 s chacune (objet joué par le simulateur, sur la même machine que l'API) | moins de 30 s |
 | Écart entre mesures du site | 5,01 s en médiane, 5,03 s au 95e centile ; 10 % de mesures manquantes, dues aux bascules entre simulateur et ESP32 et aux redémarrages de Wokwi (écart maximal 309 s) | 5 s |
 | Écart entre mesures des panneaux | 10,00 s en médiane, 10,01 s au 95e centile, 1,6 % manquantes (20 panneaux, 25 600 mesures) | 10 s |
-| Détection d'un objet hors ligne | 3,9 s et 2,2 s : arrêt de Wokwi, signalé aussitôt par le message de dernière volonté (Last Will) du broker, sans attendre les 60 s de silence | moins de 70 s |
-| Commande d'orientation (bonus #59) | 85 s pour l'ESP32 de Wokwi, passée par `no_response` au bout de 30 s : la boucle du firmware est ralentie par Wokwi et par la vérification de son certificat (34 à plus de 60 s de calcul TLS toutes les 30 s ; contrôle désormais sur événement et toutes les heures en secours, [D039](journal/decisions/D039-controle-du-certificat-sur-evenement.md), #143 ; enrôlement par une seule connexion HTTPS et certificat RSA 2048 sur Caddy, [D040](journal/decisions/D040-connexion-https-conservee-et-certificat-rsa.md), #150) | |
-| Temps de réponse de l'API | médiane de 4,7 à 12 ms et 95e centile sous 71 ms pour les lectures (`GET /v1/sites/{id}` 10,2 ms et 70,5 ms ; `GET /v1/sites/{id}/panels` 29,4 ms et 52,8 ms) ; `POST /v1/auth/login` 194 ms en médiane (hachage argon2id, voulu lent) ; `POST /v1/enrollments/{id}/accept` 284 ms en médiane (signature du certificat et rechargement du broker) | |
+| Détection d'un objet hors ligne | 3,9 s et 2,2 s : arrêt de Wokwi, signalé aussitôt par le Last Will du broker, sans attendre les 60 s de silence | moins de 70 s |
+| Temps de réponse de l'API | Lectures : médiane de 4,7 à 12 ms, 95e centile sous 71 ms (`GET /v1/sites/{id}` 10,2 ms et 70,5 ms ; `GET /v1/sites/{id}/panels` 29,4 ms et 52,8 ms) ; `POST /v1/auth/login` 194 ms en médiane (hachage argon2id, lent par choix) ; `POST /v1/enrollments/{id}/accept` 284 ms en médiane (signature du certificat et rechargement du broker) | |
 | Volume | `panel_measurements` 25 600 lignes, 3,7 MB ; `site_measurements` 2 338 lignes, 808 kB | |
 
 Le journal montre aussi des requêtes de robots à la recherche de fichiers sensibles (`/.env`, `/.git/HEAD`, `/backup.sql`…) : toutes reçoivent une 404 en moins de 2 ms, l'API ne servant aucun fichier.
 
-**Reste à mesurer** : une consigne envoyée depuis l'app à l'ESP32 de Wokwi pendant la démonstration (#56), pour une latence de bout en bout avec le vrai objet.
+**Commande d'orientation des panneaux avec l'ESP32 de Wokwi : avant et après correction.**
 
-### Côté app : interrogations de l'API
+| | Mesure |
+|---|---|
+| Avant | 85 s, passée par « sans réponse » au bout de 30 s. La boucle du firmware était bloquée par la vérification périodique de son certificat auprès de l'API : 34 s à plus de 60 s de calcul TLS toutes les 30 s, l'ESP32 émulé vérifiant lentement la chaîne ECDSA P-384 de Caddy |
+| Correction | Contrôle du certificat sur événement, après 3 refus du broker, avec un contrôle de secours toutes les heures ([D039](journal/decisions/D039-controle-du-certificat-sur-evenement.md)) ; enrôlement par une seule connexion HTTPS et certificat RSA 2048 sur Caddy ([D040](journal/decisions/D040-connexion-https-conservee-et-certificat-rsa.md)) |
+| Après | Non mesuré à ce jour ; la boucle n'est plus interrompue en fonctionnement normal |
+
+**Point de comparaison.** Une première session locale, le 27 novembre (poste Windows, Docker Desktop, sans Wokwi), donnait déjà 5,04 s et 10,01 s d'écart médian entre mesures, 65 s pour détecter un objet hors ligne sans Last Will (révocation de l'objet simulé) et 2,3 ms de réponse médiane pour `GET /v1/health`. Le déploiement sur le VPS n'a pas dégradé la régularité des mesures, et le Last Will a divisé le délai de détection par plus de quinze.
+
+**Reste à mesurer** : la latence d'une consigne envoyée depuis l'app à l'ESP32 de Wokwi, pendant la démonstration.
+
+## 3. Robustesse
+
+Chaque panne prévisible a une détection, un comportement attendu et au moins un test automatisé qui le vérifie. Les noms de tests sont ceux du code.
+
+| Panne | Détection | Comportement | Vérification |
+|---|---|---|---|
+| L'objet se déconnecte | Le broker publie son Last Will `offline` | L'objet passe hors ligne, une alerte critique s'ouvre et notifie ; le pilotage est désactivé ; elle se ferme dès que l'objet republie | [`devices.test.ts`](../apps/api/src/modules/devices/devices.test.ts) « le Last Will d'un objet en ligne ouvre l'alerte », « le statut online d'un objet hors ligne résout l'alerte » ; essai sur le VPS : 2,2 et 3,9 s |
+| L'objet se tait sans se déconnecter | Plus aucun message depuis 60 s (`DEVICE_SILENCE_TIMEOUT_S`) | Même comportement que ci-dessus | `devices.test.ts` « le planificateur passe hors ligne un objet silencieux depuis plus de 60 s » ; essai local : 65 s |
+| Une consigne est envoyée à un objet hors ligne | État de l'objet en base | L'API refuse (409 `DEVICE_OFFLINE`) sans rien publier ; l'app désactive le bouton avec son message | [`setpoints.test.ts`](../apps/api/src/modules/setpoints/setpoints.test.ts) « refuse avec 409 DEVICE_OFFLINE si l'objet n'est pas en ligne » ; [`control.test.tsx`](../apps/mobile/tests/control.test.tsx) « objet hors ligne ou jamais vu : pilotage désactivé avec son message » |
+| L'objet ne répond pas à une consigne | 30 s sans résultat (`SETPOINT_RESPONSE_TIMEOUT_S`) | La consigne passe « sans réponse », une alerte critique s'ouvre ; une réponse tardive reprend son statut et ferme l'alerte | `setpoints.test.ts` « passe en no_response une consigne sent depuis 30 s, pas avant », « no_response → réponse tardive : prend le statut de la réponse et résout l'alerte » |
+| L'objet redémarre | Reconnexion au broker | Il retrouve la dernière consigne, gardée par le broker (message retained) | `setpoints.test.ts` « enregistre la consigne (sent), la publie en retained et répond 202 » ; côté objet, [`run-device.test.ts`](../tools/simulator/tests/run-device.test.ts) « à la connexion : publie online (retained, QoS 1), s'abonne aux consignes et aux commandes » |
+| Un message MQTT est invalide | Validation par le schéma de `@solar/contracts` | Message ignoré et journalisé, jamais une cause d'arrêt, côté API comme côté objet | [`mqtt.test.ts`](../apps/api/src/mqtt/mqtt.test.ts) « ignore et journalise un message invalide (JSON illisible, format invalide, topic inconnu) sans lever d'erreur » ; `run-device.test.ts` « ignore avec un avertissement une consigne invalide, sans s'arrêter » |
+| Un service de l'API échoue sur un message (base indisponible) | Erreur levée pendant le traitement | Erreur journalisée, le client MQTT continue | `mqtt.test.ts` « journalise l'erreur d'un service sans la propager » |
+| Le broker tombe | Client MQTT de l'API déconnecté ; `GET /v1/health` renvoie `broker: down` | Aucune fausse alerte « objet hors ligne » : la détection de silence est suspendue, et le délai de 60 s repart de zéro au retour du broker ; l'app affiche un bandeau dédié | `devices.test.ts` « broker déconnecté : aucun objet hors ligne ni alerte, même après plus de 60 s de silence » ; [`broker-banner.test.tsx`](../apps/mobile/tests/broker-banner.test.tsx) ; essai sur le VPS ci-dessous |
+| Le broker est injoignable pendant une acceptation d'enrôlement | Échec du rechargement des droits du broker | La décision est enregistrée, l'API répond 503 `BROKER_UNAVAILABLE` et l'app le signale | [`enrollment.test.ts`](../apps/api/src/modules/enrollment/enrollment.test.ts) « broker injoignable : décision enregistrée, réponse 503 BROKER_UNAVAILABLE, erreur journalisée » ; [`devices.test.tsx`](../apps/mobile/tests/devices.test.tsx) |
+| Le téléphone n'a plus de réseau | État du réseau du téléphone | L'app affiche la dernière copie locale (SQLite) avec sa date, signale « Hors ligne » et désactive le pilotage | [`supervision.test.tsx`](../apps/mobile/tests/supervision.test.tsx) « affiche « Hors ligne » et la date des données, seulement sans réseau », « la date affichée est celle de la copie locale relue sans réseau » |
+| L'horloge de l'objet dérive | Écart entre l'horodatage reçu et l'heure de réception | L'horodatage trop décalé est remplacé par l'heure de réception | [`measurements.test.ts`](../apps/api/src/modules/measurements/measurements.test.ts) « remplace un horodatage trop décalé par l'heure de réception » |
+
+### Essai : coupure du broker sur le VPS
+
+Essai du 16 décembre 2026 (13 h 56, heure de Paris), app sur le téléphone de test. Côté app, `GET /v1/health` est interrogé toutes les 5 s, au premier plan seulement ([`broker-status.ts`](../apps/mobile/src/api/broker-status.ts)) ; le bandeau « Broker MQTT indisponible » est distinct du bandeau « Hors ligne » du téléphone, et masqué quand celui-ci est affiché.
+
+| Étape | Résultat |
+|---|---|
+| `docker compose stop mqtt` | Le client MQTT de l'API journalise `connect ECONNREFUSED 127.0.0.1:1883` puis « Reconnexion au broker MQTT » toutes les 5 s |
+| `GET /v1/health`, 7 s après l'arrêt | `{"status":"degraded","database":"up","broker":"down"}` (HTTP 200 : l'API elle-même répond) |
+| App, 7 s après l'arrêt | Bandeau « Broker MQTT indisponible — Données en pause : l'état des objets est inconnu » ([capture](preuves/broker-coupe-bandeau.png)) |
+| Pendant 80 s de panne | Aucune alerte `device_offline` créée : la détection de silence est bien suspendue |
+| `docker compose start mqtt` | L'API se reconnecte à la tentative suivante (« Connecté au broker MQTT », « Abonné aux topics de l'API »), le simulateur aussi ; `GET /v1/health` revient à `broker: up` en moins de 8 s ; le bandeau disparaît ([capture](preuves/broker-coupe-reprise.png)) |
+
+## 4. Côté app : consommation réseau
 
 Fréquences relevées dans le code ([`apps/mobile/src/api/hooks.ts`](../apps/mobile/src/api/hooks.ts)) et tailles des réponses mesurées avec la source `mock`, qui renvoie les mêmes objets que l'API (données de démonstration, 20 panneaux) :
 
@@ -70,24 +94,11 @@ Fréquences relevées dans le code ([`apps/mobile/src/api/hooks.ts`](../apps/mob
 | `GET /v1/enrollments` | Supervision et Objets (exploitant seulement) | 5 s | 0,9 kB | 10,6 kB/min |
 | `GET /v1/sites/{id}/panels` | Carte | 10 s | 4,8 kB | 28,7 kB/min |
 | `GET /v1/panels/{id}` | Détail d'un panneau | 10 s | 0,3 kB | 1,7 kB/min |
+| `GET /v1/health` | Bandeau du broker | 5 s | moins de 0,1 kB | |
 | Courbe d'un panneau, historique des consignes, liste des sites | | au chargement seulement | | |
 
-Expo Router garde montés les onglets déjà visités : app ouverte, un exploitant qui a parcouru tous les onglets consomme environ 90 kB par minute, soit environ 5,4 MB par heure. **En arrière-plan, rien** : TanStack Query suit l'état de l'app et suspend toute interrogation (#111).
+Expo Router garde montés les onglets déjà visités : app ouverte, un exploitant qui a parcouru tous les onglets consomme environ 90 kB par minute, soit environ 5,4 MB par heure. **En arrière-plan, rien** : TanStack Query suit l'état de l'app et suspend toute interrogation.
 
-**Avec le flux d'événements** (bonus #60, [D037](journal/decisions/D037-flux-evenements-sse.md)), ces interrogations passent à 60 s tant que le flux est ouvert : l'app ne relit une donnée que lorsqu'un signal annonce son changement, et l'affiche moins de 2 s après sa réception par l'API (mesuré : 289 ms entre la publication MQTT d'une mesure et l'arrivée du signal, dont 250 ms de regroupement). Si le flux se coupe, les fréquences du tableau reprennent aussitôt.
+**Avec le flux d'événements** ([D037](journal/decisions/D037-flux-evenements-sse.md)), ces interrogations passent à 60 s tant que le flux est ouvert : l'app ne relit une donnée que lorsqu'un signal annonce son changement, et l'affiche moins de 2 s après sa réception par l'API (mesuré : 289 ms entre la publication MQTT d'une mesure et l'arrivée du signal, dont 250 ms de regroupement). Si le flux se coupe, les fréquences du tableau reprennent aussitôt.
 
-Pistes d'économie, non retenues pour le socle : interroger les demandes d'enrôlement toutes les 30 s plutôt que 5 s (une demande reste valable 30 min) ; ne rafraîchir la courbe de 24 h qu'au quart d'heure, son pas d'agrégation ; ne pas interroger les onglets masqués ; un flux poussé (bonus #60) supprimerait l'essentiel de ces interrogations.
-
-### Robustesse : disponibilité du broker (#145)
-
-Une panne du broker et une panne de l'objet ne se détectent ni ne s'affichent de la même façon. L'API suspend la détection de silence tant que son client MQTT est déconnecté, et `GET /v1/health` renvoie alors `broker: down`. Au retour du broker, le délai de 60 s repart de zéro : aucun objet n'est déclaré hors ligne avant `DEVICE_SILENCE_TIMEOUT_S` de silence depuis la reconnexion.
-
-Côté app, `GET /v1/health` est interrogé toutes les 5 s au premier plan seulement (`SITE_MEASUREMENT_PERIOD_S`, `apps/mobile/src/api/broker-status.ts`, #111) et alimente le bandeau « Broker MQTT indisponible » (`BrokerBanner`), distinct du bandeau « Hors ligne » du téléphone, masqué quand celui-ci est hors ligne. Cette interrogation s'ajoute aux requêtes du tableau précédent. Essai sur le VPS le 16 décembre 2026 (13 h 56, heure de Paris), app sur le téléphone de test, geste décrit dans le [scénario de démonstration](scenario-demonstration.md) :
-
-| Étape | Résultat |
-|---|---|
-| `docker compose stop mqtt` | Le client MQTT de l'API journalise `connect ECONNREFUSED 127.0.0.1:1883` puis « Reconnexion au broker MQTT » toutes les 5 s |
-| `GET /v1/health`, 7 s après l'arrêt | `{"status":"degraded","database":"up","broker":"down"}` (HTTP 200 : l'API elle-même répond) |
-| App, 7 s après l'arrêt | Bandeau « Broker MQTT indisponible — Données en pause : l'état des objets est inconnu » ([capture](preuves/broker-coupe-bandeau.png)) |
-| Pendant 80 s de panne | Aucune alerte `device_offline` créée (0 ligne dans le journal de l'API) : la détection de silence est bien suspendue |
-| `docker compose start mqtt` | L'API se reconnecte à la tentative suivante (« Connecté au broker MQTT », « Abonné aux topics de l'API »), le simulateur aussi ; `GET /v1/health` revient à `broker: up` en moins de 8 s ; le bandeau disparaît ([capture](preuves/broker-coupe-reprise.png)) |
+Pistes d'économie restantes : interroger les demandes d'enrôlement toutes les 30 s plutôt que 5 s (une demande reste valable 30 min) ; ne rafraîchir la courbe de 24 h qu'au quart d'heure, son pas d'agrégation.
