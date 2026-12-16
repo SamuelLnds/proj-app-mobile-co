@@ -13,6 +13,15 @@ const googleServicesFile =
   process.env.GOOGLE_SERVICES_JSON ??
   (existsSync("./google-services.json") ? "./google-services.json" : undefined);
 
+// Règle R8 propre à la vue 3D (#148). expo-gl est appelé par son nom depuis du code qu'R8 ne voit
+// pas : `SimpleViewManagerWrapper` (expo-modules-core) retrouve par réflexion le constructeur
+// (Context, AppContext) de `GLView`, qui dérive de `TextureView` et non d'`ExpoView` (seule classe
+// couverte par la règle d'expo-modules-core), et le code natif (`EXGLJniApi.cpp`) appelle
+// `GLContext.flush()` par JNI. R8 supprimait ou renommait ces membres, jamais appelés directement :
+// l'app plantait au montage de la vue, puis à la préparation du contexte GL. On conserve tout le
+// paquet `expo.modules.gl`, petit, plutôt que membre par membre ; la minification reste active.
+export const glViewProguardRules = "-keep class expo.modules.gl.** { *; }";
+
 const config: ExpoConfig = {
   name: "Solar",
   // Organisation Expo qui porte le projet EAS (membres, identifiants, variables).
@@ -48,6 +57,7 @@ const config: ExpoConfig = {
     "expo-secure-store",
     "expo-notifications",
     "expo-sqlite",
+    ["expo-build-properties", { android: { extraProguardRules: glViewProguardRules } }],
     [
       "expo-camera",
       {

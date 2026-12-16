@@ -1302,8 +1302,8 @@ Issues ajoutées le 6 novembre 2026 suite à la décision [D020](../journal/deci
 
 **Critères d'acceptation :**
 - [x] Le bundle Android ne charge plus `three.cjs` (test).
-- [ ] Sur le téléphone, la vue 3D s'ouvre avec les 20 panneaux, sans plantage, et l'appui sur un panneau ouvre son détail.
-- [ ] `adb logcat -b crash` ne montre plus d'erreur pour `fr.solar.mobile` après ouverture de la vue 3D.
+- [x] Sur le téléphone, la vue 3D s'ouvre avec les 20 panneaux, sans plantage, et l'appui sur un panneau ouvre son détail.
+- [x] `adb logcat -b crash` ne montre plus d'erreur pour `fr.solar.mobile` après ouverture de la vue 3D.
 
 **Dépend de :** — · **Références :** [#58](#58--bonus--vue-3d-du-parc), [D013](../journal/decisions/D013-vue-3d-bonus.md)
 
@@ -1411,7 +1411,7 @@ java.lang.IllegalStateException: Didn't find a correct constructor for class ht1
 - Mettre à jour la cartographie (dépendances, configuration) et le suivi de [D013](../journal/decisions/D013-vue-3d-bonus.md).
 
 **Critères d'acceptation :**
-- [ ] La classe en cause est identifiée (pile désobfusquée) et la cause est écrite dans le suivi de D013.
+- [x] La classe en cause est identifiée (pile désobfusquée) et la cause est écrite dans le suivi de D013.
 - [ ] Sur le téléphone, la vue 3D s'ouvre avec les 20 panneaux, sans plantage, et l'appui sur un panneau ouvre son détail.
 - [ ] `adb logcat -b crash` ne montre plus d'erreur pour `fr.solar.mobile` après ouverture de la vue 3D.
 
