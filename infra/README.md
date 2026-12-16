@@ -58,12 +58,12 @@ L'ESP32 simulé par Wokwi (offre gratuite) ne joint que des services accessibles
 
 Hébergement de démonstration ([D028](../docs/journal/decisions/D028-hebergement-vps.md)) : `samuel-landais.angers.mds-project.fr`, Debian 12 en conteneur LXC. La base et le broker tournent dans Docker Compose ; l'API tourne **sur la machine**, sous systemd, dans le dépôt cloné en `/opt/solar` : même arborescence qu'en développement, donc chemins de l'autorité des objets et rechargement du broker par défaut. Caddy, installé sur la machine, fait le HTTPS.
 
-| Fichier                       | Rôle                                                                                           | Copié dans             |
-| ----------------------------- | ---------------------------------------------------------------------------------------------- | ---------------------- |
-| `docker-compose.vps.yml`      | Surcharge : la base n'est publiée que sur 127.0.0.1                                            | (utilisé sur place)    |
-| `vps/Caddyfile`               | Proxy HTTPS vers 127.0.0.1:3000, certificat Let's Encrypt par le défi TLS-ALPN (port 80 fermé) | `/etc/caddy/Caddyfile` |
-| `vps/solar-api.service`       | API, compte `solar` (groupe `docker` pour recharger le broker)                                 | `/etc/systemd/system/` |
-| `vps/solar-simulator.service` | Simulateur des panneaux, démarré à la main pendant la démonstration                            | `/etc/systemd/system/` |
+| Fichier                       | Rôle                                                                                                    | Copié dans             |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------- | ---------------------- |
+| `docker-compose.vps.yml`      | Surcharge : la base n'est publiée que sur 127.0.0.1                                                     | (utilisé sur place)    |
+| `vps/Caddyfile`               | Proxy HTTPS vers 127.0.0.1:3000, certificat Let's Encrypt RSA 2048 par le défi TLS-ALPN (port 80 fermé) | `/etc/caddy/Caddyfile` |
+| `vps/solar-api.service`       | API, compte `solar` (groupe `docker` pour recharger le broker)                                          | `/etc/systemd/system/` |
+| `vps/solar-simulator.service` | Simulateur des panneaux, démarré à la main pendant la démonstration                                     | `/etc/systemd/system/` |
 
 ### Préparation du serveur (une fois)
 
@@ -83,6 +83,13 @@ Toutes les commandes en `root` dans `/opt/solar`, celles du dépôt exécutées 
 5. **API** : copier `infra/vps/solar-api.service` et `solar-simulator.service` dans `/etc/systemd/system/`, `systemctl daemon-reload && systemctl enable --now solar-api`. Le journal (`journalctl -u solar-api`) doit afficher « ACL des objets et liste de révocation du broker à jour ».
 6. **HTTPS** : copier `infra/vps/Caddyfile` dans `/etc/caddy/Caddyfile`, déclarer le domaine dans `/etc/systemd/system/caddy.service.d/solar.conf` (`[Service]` puis `Environment=SOLAR_DOMAIN=<domaine>`), puis `systemctl daemon-reload && systemctl restart caddy`.
 7. **Vérifier** : `curl https://<domaine>/v1/health` renvoie 200 depuis un autre réseau.
+
+**Certificat RSA de Caddy** ([D040](../docs/journal/decisions/D040-connexion-https-conservee-et-certificat-rsa.md)). Le `Caddyfile` demande un certificat RSA 2048 (`key_type rsa2048` dans le bloc `tls`) : l'ESP32 émulé par Wokwi vérifie une chaîne RSA en une fraction de seconde, alors qu'une chaîne ECDSA (P-384, `YE2`) lui prenait de 34 à plus de 60 s. La chaîne obtenue est feuille RSA 2048, `YR1`, `Root YR` ; elle se vérifie avec `infra/mosquitto/letsencrypt-roots.pem` (ISRG Root X1 et X2), donc le firmware n'a rien à changer. Changer `key_type` ne suffit pas, car Caddy garde le certificat déjà obtenu et ne le renouvelle qu'à l'approche de son expiration. Pour passer un serveur existant à RSA :
+
+1. Mettre à jour `/etc/caddy/Caddyfile` avec celui du dépôt (ligne `key_type rsa2048`).
+2. **Mettre de côté** l'ancien certificat, sans le supprimer : `mv /var/lib/caddy/.local/share/caddy/certificates/acme-v02.api.letsencrypt.org-directory/<domaine> /root/<domaine>.ecdsa.bak` (le dossier exact se trouve avec `ls /var/lib/caddy/.local/share/caddy/certificates/`).
+3. **Redémarrer** Caddy : `systemctl restart caddy`. Un simple rechargement (`systemctl reload caddy`) ne suffit pas, il ne demande pas de nouveau certificat. Le nouveau est obtenu au démarrage par le défi TLS-ALPN (`journalctl -u caddy` : « certificate obtained successfully »). Let's Encrypt limite le nombre de certificats par domaine : ne pas répéter l'opération sans nécessité.
+4. **Vérifier** : `openssl s_client -connect <domaine>:443 -servername <domaine> </dev/null 2>/dev/null | grep -E "Server public key|Peer signature type|Verification"` doit afficher `Server public key is 2048 bit` et un type de signature RSA ; `openssl s_client … -showcerts` montre la chaîne feuille, `YR1`, `Root YR`.
 
 **Simulateur sur le VPS.** Les panneaux suivent l'ensoleillement mesuré par l'objet du site : sans objet connecté, ils ne publient rien. Deux modes, dans `tools/simulator/.env` du serveur, puis `systemctl restart solar-simulator` :
 
