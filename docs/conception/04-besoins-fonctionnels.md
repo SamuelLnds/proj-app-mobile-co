@@ -1385,8 +1385,8 @@ Ce contrôle n'est pas une barrière de sécurité : à la révocation, l'API re
 - Vérifier que le modèle de données (`01-modele-donnees.md`, colonne du numéro de série) décrit bien ce format, sinon le préciser.
 
 **Critères d'acceptation :**
-- [ ] `randomSerialNumber()` ne produit plus de numéro commençant par `00` (test avec un générateur simulé).
-- [ ] Le test de la révocation compare le numéro de la base à celui de la liste de révocation sans échec aléatoire.
+- [x] `randomSerialNumber()` ne produit plus de numéro commençant par `00` (test avec un générateur simulé).
+- [x] Le test de la révocation compare le numéro de la base à celui de la liste de révocation sans échec aléatoire.
 - [ ] Lint, types et tests passent en CI.
 
 **Dépend de :** — · **Références :** [D035](../journal/decisions/D035-signature-des-certificats-par-l-api.md)
