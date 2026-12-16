@@ -13,26 +13,48 @@ Il y a deux profils : le lecteur, qui consulte, et l'exploitant, qui peut aussi 
 ```mermaid
 flowchart LR
   ESP["ESP32 simulé dans Wokwi<br/>capteurs, batterie, relais"]
-  SIM["Simulateur Node<br/>20 panneaux"]
-  MQ["Broker Mosquitto<br/>MQTT sur TLS"]
-  API["API Fastify"]
-  DB[("PostgreSQL<br/>+ TimescaleDB")]
   APP["App mobile Expo"]
   PUSH["Push Expo<br/>+ Firebase"]
+  subgraph VPS["VPS (Debian, pare-feu : 22, 443, 8081)"]
+    MQ["Broker Mosquitto<br/>TLS mutuel"]
+    SIM["Simulateur Node<br/>20 panneaux"]
+    CAD["Caddy<br/>HTTPS"]
+    API["API Fastify"]
+    DB[("PostgreSQL<br/>+ TimescaleDB")]
+  end
 
   ESP -- "mesures, état" --> MQ
-  SIM -- "mesures des panneaux" --> MQ
   MQ -- "consignes" --> ESP
+  SIM -- "mesures des panneaux" --> MQ
   MQ <--> API
   API <--> DB
-  APP -- "REST + JWT" --> API
+  APP -- "REST + JWT" --> CAD
+  CAD --> API
   API -- "alertes" --> PUSH
   PUSH --> APP
 ```
 
-L'objet du site et le simulateur publient leurs mesures sur le broker. L'API s'y abonne, enregistre tout en base, calcule les alertes et publie les consignes. L'app ne parle qu'à l'API, en REST. Les notifications passent par le service push d'Expo, qui s'appuie sur Firebase pour Android.
+L'objet du site et le simulateur publient leurs mesures sur le broker. L'API s'y abonne, enregistre tout en base, calcule les alertes et publie les consignes. L'app ne parle qu'à l'API, en HTTPS. Les notifications passent par le service push d'Expo, qui s'appuie sur Firebase pour Android. Le broker, l'API, la base et le simulateur tournent sur un VPS ; l'ESP32 est simulé dans Wokwi et s'y connecte par Internet, comme le ferait un objet réel.
 
 Tout le code est dans un seul dépôt. Les formats échangés (messages MQTT, requêtes, réponses) sont décrits une seule fois dans un paquet partagé, `@solar/contracts`, utilisé par l'API, l'app et le simulateur. Le firmware en reprend les mêmes valeurs.
+
+## Pourquoi ces choix
+
+**MQTT pour l'objet** ([D006](journal/decisions/D006-protocole-mqtt.md)). La carte du module proposait BLE ou MQTT. Un parc solaire s'étend sur plusieurs hectares et se supervise à distance : la portée de quelques mètres du BLE l'écarte, et Wokwi ne le simule pas. Face à HTTP, MQTT apporte deux mécanismes que le projet utilise directement. Le **Last Will** fait annoncer par le broker la déconnexion de l'objet : un arrêt de Wokwi est détecté en 2,2 à 3,9 s, contre plus d'une minute avec la seule détection de silence. Le message **retained** garde la dernière consigne sur le broker : un objet qui redémarre la retrouve sans rien demander. La version 3.1.1 suffit et elle est prise en charge par la bibliothèque standard de l'ESP32.
+
+**Expo et React Native pour l'app** ([D005](journal/decisions/D005-framework-mobile.md)). Face à Flutter et Kotlin Multiplatform, Expo garde le même langage que l'API (TypeScript) : les schémas Zod de `@solar/contracts` valident aussi bien les réponses dans l'app que les requêtes dans l'API. Expo fournit aussi les notifications push, le stockage chiffré et la compilation de l'APK sans Android Studio. Les bibliothèques nécessaires existent : graphiques SVG, caméra pour le QR code, React Three Fiber pour la vue 3D.
+
+**PostgreSQL avec TimescaleDB pour les données** ([D009](journal/decisions/D009-base-timescaledb.md)). Le projet stocke à la fois des données relationnelles (utilisateurs, panneaux, consignes, alertes) et des séries temporelles (environ 190 000 mesures par jour). TimescaleDB garde une seule base, en SQL, avec l'agrégation par intervalle et la rétention automatique de 30 jours. InfluxDB aurait demandé une deuxième base pour le relationnel.
+
+| Partie | Outils |
+|---|---|
+| App | Expo, React Native, TypeScript, Expo Router, TanStack Query ; SQLite et SecureStore sur le téléphone ; graphiques et plan en SVG, vue 3D en React Three Fiber |
+| API | Fastify, Zod, Drizzle |
+| Base | PostgreSQL avec TimescaleDB |
+| Messagerie | MQTT 3.1.1 avec Mosquitto, hébergé par nos soins |
+| Objet | ESP32, PlatformIO, Wokwi |
+| Hébergement | VPS Debian, Docker Compose, Caddy (HTTPS), nftables |
+| Qualité | GitHub Actions, ESLint, Prettier, Vitest, Jest, gitleaks |
 
 ## Le processus
 
@@ -54,54 +76,42 @@ Zoom sur le pilotage : l'exploitant confirme la consigne, l'API la vérifie et l
 
 ![A6 : piloter la répartition batterie et réseau](conception/idef0/a6.svg)
 
-## Technologies
-
-| Partie | Outils | Raison principale |
-|---|---|---|
-| App | Expo, React Native, TypeScript, Expo Router, TanStack Query | Un seul langage avec l'API, build Android dans le cloud |
-| Stockage sur le téléphone | SQLite, SecureStore | Affichage sans réseau ; le jeton de connexion est chiffré |
-| Graphiques et plan du parc | react-native-svg | Dessinés à la main, fidèles aux maquettes, sans clé Google |
-| API | Fastify, Zod, Drizzle | Validation des entrées et types partagés à partir du même schéma |
-| Base | PostgreSQL avec TimescaleDB | Relationnel et séries temporelles dans une seule base |
-| Messagerie | MQTT avec Mosquitto | Protocole léger fait pour les objets, broker hébergé par nos soins |
-| Objet | ESP32, PlatformIO, Wokwi | Simulation complète, aucun matériel à acheter |
-| Qualité | GitHub Actions, ESLint, Prettier, Vitest, Jest | Lint, types et tests à chaque pull request |
-
 ## Comment ça marche
 
 **Production attendue.** On compare toujours la production réelle à ce que le soleil devrait donner. Pour le site, c'est l'ensoleillement multiplié par 4. Avec 600 W/m², on attend donc 2 400 W. Pour un panneau de 200 W, on attend 600 × 200 / 1 000, soit 120 W.
 
-**Production simulée.** Dans la démonstration, la lumière pilote toute la production : 1 000 W/m² donnent les 4 000 W de crête du site, et les 20 panneaux produisent chacun leur part (un vingtième). Le potentiomètre de Wokwi représente les pertes du site (encrassement, ombrage), de 0 % à 80 % : la production réelle passe sous l'attendue, ce qui peut ouvrir l'alerte de production basse ([D041](journal/decisions/D041-production-par-ensoleillement.md)).
+**Production simulée.** Dans la démonstration, la lumière pilote toute la production : 1 000 W/m² donnent les 4 000 W de crête du site, et les 20 panneaux produisent chacun leur part. Le potentiomètre de Wokwi représente les pertes du site (encrassement, ombrage), de 0 % à 80 % : la production réelle passe sous l'attendue, ce qui peut ouvrir l'alerte de production basse ([D041](journal/decisions/D041-production-par-ensoleillement.md)). Au démarrage, Wokwi est réglé à 50 000 lux et 14 % de pertes.
 
 **Alertes.** Si la production reste sous 70 % de l'attendu pendant une minute, une alerte « production basse » s'ouvre. Elle se ferme quand la production remonte à 80 %. Cet écart entre le seuil d'ouverture et celui de fermeture évite qu'une alerte clignote autour d'une valeur. Le même principe s'applique à la surchauffe, à la batterie faible ou pleine, à l'objet hors ligne et aux consignes sans réponse.
 
-**Objet hors ligne.** Si la connexion de l'objet tombe, le broker prévient l'API tout seul grâce au « Last Will » de MQTT. Si l'objet se tait sans se déconnecter, l'API le déclare hors ligne après 60 secondes sans message. Tant qu'il est hors ligne, on ne peut pas lui envoyer de consigne.
-
-**Broker en panne ≠ objet hors ligne** ([#145](conception/04-besoins-fonctionnels.md)). Ce sont deux pannes différentes, détectées et affichées différemment :
+**Objet hors ligne et broker en panne.** Ce sont deux pannes différentes, détectées et affichées différemment :
 
 | | Objet hors ligne | Broker en panne |
 |---|---|---|
-| Ce qui tombe | L'ESP32 (ou sa connexion) | Mosquitto, donc le client MQTT de l'API |
+| Ce qui tombe | L'ESP32 ou sa connexion | Mosquitto, donc le client MQTT de l'API |
 | Détection | Last Will `offline` publié par le broker, ou 60 s sans message de l'objet | `GET /v1/health` renvoie `broker: down` tant que le client MQTT de l'API est déconnecté |
-| Alerte | Alerte `device_offline` critique et notification push | Aucune : l'API suspend la détection de silence, car le silence ne prouve rien ; au retour du broker, le délai de 60 s repart de zéro |
-| Dans l'app | Statut « Hors ligne », pilotage désactivé | Bandeau « Broker MQTT indisponible » (état des objets inconnu), distinct du bandeau « Hors ligne » du téléphone |
+| Alerte | Alerte critique « objet hors ligne » et notification push | Aucune : l'API suspend la détection de silence, car le silence ne prouve rien ; au retour du broker, le délai de 60 s repart de zéro |
+| Dans l'app | Statut « Hors ligne », pilotage désactivé | Bandeau « Broker MQTT indisponible » : l'état des objets est inconnu |
 
 **Pilotage.** Trois modes existent :
+
 - manuel : l'exploitant choisit la part envoyée à la batterie, de 0 à 100 % ;
 - automatique : tout va à la batterie jusqu'à 80 %, puis tout part au réseau ;
 - restitution : la batterie se vide vers le réseau, sans descendre sous 20 %.
 
 L'objet protège la batterie. Avec 4 000 W produits et une demande de 100 % vers la batterie, il n'accepte que 3 000 W, sa limite de charge : la consigne est appliquée en partie, à 75 %. Si la batterie est déjà pleine, la charge est refusée.
 
-**Envoi d'une consigne.** L'exploitant confirme dans l'app. L'API vérifie son rôle, enregistre la consigne et la publie sur le broker, qui la garde en mémoire : un objet qui se reconnecte retrouve donc la dernière consigne. L'objet l'applique dans la seconde et publie le résultat : appliquée, appliquée en partie ou refusée, avec la raison. Sans réponse au bout de 30 secondes, une alerte s'ouvre.
+**Envoi d'une consigne.** L'exploitant confirme dans l'app. L'API vérifie son rôle, enregistre la consigne et la publie sur le broker, qui la garde en mémoire. L'objet l'applique dans la seconde et publie le résultat : appliquée, appliquée en partie ou refusée, avec la raison. Sans réponse au bout de 30 secondes, une alerte s'ouvre.
 
 **Temps accéléré.** Pour la démonstration, une seconde compte pour une minute dans la batterie simulée. Elle passe de 20 % à 95 % en deux à trois minutes au lieu de deux heures et demie.
 
-**Nouveaux panneaux.** Quand un panneau inconnu commence à publier, l'API le crée tout seul, sans position. L'exploitant le voit dans une liste « à positionner », se place devant lui et appuie sur « Placer ici » : la position du téléphone devient celle du panneau.
+**Nouveaux panneaux.** Quand un panneau inconnu commence à publier, l'API le crée tout seul, sans position. L'exploitant le place en se tenant devant lui : la position du téléphone devient celle du panneau. Il peut aussi ajouter un panneau en scannant son QR code. Le parc de démonstration est situé près du lieu de la soutenance, pour qu'un panneau ajouté sur place apparaisse à côté des autres.
 
 **Notifications.** Une alerte importante envoie une notification sur les téléphones, sauf quand l'app est ouverte : l'alerte y est déjà visible. Chaque téléphone retient les alertes déjà lues, et la pastille de l'onglet Alertes ne compte que les nouvelles.
 
 **Sans réseau.** L'app garde une copie des dernières données. Sans connexion, elle les affiche avec leur heure et désactive le pilotage.
+
+**Vue 3D.** L'onglet Carte propose une vue 3D du parc : les suiveurs pivotent selon l'angle mesuré, le soleil suit l'heure, et des flux animés montrent où part l'énergie (batterie ou réseau). La batterie et le poste réseau s'ouvrent d'un appui.
 
 ## Données et historique
 
@@ -111,89 +121,70 @@ Le détail des tables, des topics MQTT et des routes de l'API est dans [le modè
 
 ## Sécurité
 
-Ce qui est en place :
-- le broker n'accepte que des connexions chiffrées en TLS, avec des droits par client ; sur l'écoute exposée sur Internet, il exige un certificat client signé par l'autorité des objets du projet, non expiré et non révoqué, et l'objet n'a pas de mot de passe ;
-- l'app se connecte avec un jeton JWT valable 8 heures, rangé dans le stockage chiffré du téléphone ;
-- les mots de passe sont hachés en argon2id, et les tentatives de connexion sont limitées ;
-- les droits de l'exploitant sont vérifiés par l'API, pas seulement masqués dans l'app ;
-- chaque requête et chaque message MQTT est validé, un message invalide est ignoré ;
-- aucun secret dans le dépôt, aucune donnée personnelle dans les notifications ni dans les journaux.
+- **L'objet s'authentifie par certificat, sans mot de passe.** Il s'enrôle auprès de l'API : il envoie une demande de certificat sans clé privée, l'exploitant compare l'empreinte dans l'app et accepte, l'API signe le certificat et inscrit l'objet dans les droits du broker. Une révocation lui retire ses droits immédiatement.
+- **Le broker exposé n'accepte que le TLS mutuel** : certificat client signé par l'autorité du projet, non expiré et non révoqué, avec des droits par objet.
+- **Tout passe par une connexion chiffrée en production** : l'API et l'enrôlement en HTTPS derrière Caddy, le broker en TLS mutuel ; le pare-feu n'ouvre que trois ports.
+- **L'app se connecte avec un jeton JWT** de 8 heures, rangé dans le stockage chiffré du téléphone ; les droits de l'exploitant sont vérifiés par l'API, pas seulement masqués dans l'app.
+- **Les mots de passe sont hachés en argon2id** et les tentatives de connexion sont limitées.
+- **Toute entrée est validée** par les schémas partagés ; aucun secret dans le dépôt, aucune donnée personnelle dans les notifications ni dans les journaux.
 
-- l'objet obtient son certificat par **enrôlement** : il envoie à l'API une demande de certificat (sans clé privée), l'exploitant compare l'empreinte de la clé et accepte ; l'API signe le certificat avec le nom de l'objet, quel que soit celui de la demande, puis inscrit l'objet dans l'ACL du broker. Une révocation retire ses droits et ajoute son certificat à la liste de révocation ;
-- dans l'app, l'écran « Objets », réservé à l'exploitant, affiche l'empreinte complète de chaque demande, rappelle de la comparer avant d'accepter, et demande une confirmation avant de révoquer ;
-- le simulateur, en mode objet du site, et le firmware de l'ESP32 suivent le même parcours : clé générée en mémoire au démarrage, empreinte affichée (moniteur série pour l'ESP32), certificat demandé à l'API puis vérifié, connexion par certificat ; le projet Wokwi ne contient ni mot de passe ni clé privée. Le parcours de l'ESP32 a été exécuté dans Wokwi sur le VPS (session du 15 décembre, [dossier technique](dossier-technique.md)) ;
-- en production sur le VPS, tout passe par une connexion chiffrée : l'API est derrière Caddy en HTTPS, l'enrôlement aussi, et le broker n'est joignable qu'en TLS mutuel (port 8081). Le pare-feu nftables n'ouvre que 22 (SSH par clé), 443 et 8081 ;
-- **contrôle du certificat sur événement** ([D039](journal/decisions/D039-controle-du-certificat-sur-evenement.md), #143) : l'objet ne contrôle plus son certificat auprès de l'API toutes les 30 s, mais après 3 refus du broker, avec un contrôle de secours toutes les heures. La sécurité n'en dépend pas : la révocation est appliquée par le broker (ACL et liste de révocation) ;
-- **enrôlement par une seule connexion HTTPS et certificat RSA 2048 sur Caddy** ([D040](journal/decisions/D040-connexion-https-conservee-et-certificat-rsa.md), #150) : le certificat de l'API reste vérifié par une racine publique (ISRG), la chaîne RSA se vérifie bien plus vite que l'ECDSA P-384 sur l'ESP32 émulé ;
-- **disponibilité visible** ([#145](conception/04-besoins-fonctionnels.md)) : un broker en panne est signalé à l'exploitant sans fausse alerte « objet hors ligne » (voir plus haut).
-
-Le détail des mesures, de leurs preuves et des choix (au repos, mise à jour du firmware, tests d'intrusion avec MobSF, RGPD, ETSI EN 303 645) est dans le [dossier sécurité](dossier-securite.md).
-
-## Limites
-
-- Wokwi tourne dans le cloud et ne voit pas le PC : en développement local, on passe par un tunnel gratuit (bore) qui coupe parfois. Le serveur est maintenant sur un VPS, le tunnel n'est plus utilisé pour la démonstration.
-- Wokwi simule l'ESP32 à environ la moitié du temps réel, ce qui a obligé à allonger les délais de connexion.
-- **Poignée de main TLS lente sur l'ESP32 émulé** : la capture réseau du 15 décembre montre 34 s à plus de 60 s de calcul avec la chaîne ECDSA P-384 de Caddy, alors que Caddy coupe à 60 s ([D039](journal/decisions/D039-controle-du-certificat-sur-evenement.md), [D040](journal/decisions/D040-connexion-https-conservee-et-certificat-rsa.md)). Parades : contrôle du certificat sur événement, connexion HTTPS conservée pendant l'enrôlement, certificat RSA 2048. Cette lenteur vient de l'émulation, pas du réseau (16 à 40 ms de connexion TCP) ; la mise en ligne rapide après acceptation reste à confirmer dans Wokwi (#150).
-- **Le potentiomètre de Wokwi représente des pertes, pas la production** : la production vient de l'ensoleillement, le potentiomètre la réduit de 0 à 80 % ([D041](journal/decisions/D041-production-par-ensoleillement.md)).
-- La bibliothèque MQTT de l'ESP32 ne publie qu'en QoS 0 : un résultat de consigne peut se perdre, l'API le signale alors comme « sans réponse ».
-- Une alerte qui se ferme puis se rouvre aussitôt renvoie une notification.
-- Les notifications demandent un build de développement de l'app et un projet Firebase.
+Le détail des mesures, de leurs preuves et des choix (laboratoire et production, au repos, mise à jour du firmware, essais d'intrusion, RGPD, ETSI EN 303 645) est dans le [dossier sécurité](dossier-securite.md).
 
 ## Chaîne complète et résultats
 
-De l'objet à l'app, chaque choix majeur est relié à un résultat déjà consigné dans le dépôt. Les chiffres sont repris tels quels des documents cités ; une preuve qui manque est marquée « à produire ».
+De l'objet à l'app, chaque choix majeur est relié à un résultat mesuré. Les chiffres viennent du [dossier technique](dossier-technique.md), du [dossier sécurité](dossier-securite.md) et des fiches de décision citées.
 
-| Choix | Résultat | Document |
+| Étape | Choix | Résultat |
 |---|---|---|
-| MQTT, Last Will et message retained pour la présence de l'objet | Arrêt de Wokwi détecté en 3,9 s et 2,2 s (session VPS du 15 décembre), contre moins de 70 s attendus par le silence de 60 s ; 65 s en local, sans Last Will, après révocation de l'objet | [Dossier technique](dossier-technique.md#valeurs-mesurées) |
-| Mesures en QoS 0, toutes les 5 s (site) et 10 s (panneaux) | Écart médian de 5,01 s pour le site et de 10,00 s pour les panneaux ; 10 % de mesures du site manquantes (bascules simulateur / ESP32, redémarrages de Wokwi), 1,6 % pour les panneaux | [Dossier technique](dossier-technique.md#valeurs-mesurées) |
-| Consigne retained, validée par l'API puis par l'objet | 2 consignes appliquées en 0,01 s chacune (objet joué par le simulateur, même machine que l'API) ; latence avec l'ESP32 de Wokwi : à produire (#56) | [Dossier technique](dossier-technique.md#valeurs-mesurées) |
-| Flux d'événements SSE plutôt que l'interrogation seule | 289 ms entre la publication MQTT d'une mesure et l'arrivée du signal (dont 250 ms de regroupement), pour moins de 2 s exigées ; l'interrogation passe à 60 s tant que le flux est ouvert | [D037](journal/decisions/D037-flux-evenements-sse.md), [dossier technique](dossier-technique.md#côté-app--interrogations-de-lapi) |
-| Interrogations de l'app limitées, rien en arrière-plan | Environ 90 kB par minute, soit environ 5,4 MB par heure, pour un exploitant qui a parcouru tous les onglets ; zéro en arrière-plan (#111) | [Dossier technique](dossier-technique.md#côté-app--interrogations-de-lapi) |
-| TLS mutuel sur le broker, certificat par objet | 7 vérifications sur 7 (sans certificat, expiré, autre autorité, révoqué, droits limités par l'ACL) | [Dossier sécurité](dossier-securite.md#21-refus-vérifiés-côté-objet-d027) |
-| Enrôlement par CSR et acceptation par l'exploitant | 17 tests d'enrôlement, dont « aucune requête ni réponse ne contient de clé privée » ; acceptation en 284 ms en médiane (signature et rechargement du broker) | [Dossier sécurité](dossier-securite.md), [dossier technique](dossier-technique.md#valeurs-mesurées) |
-| Poignée de main TLS de l'ESP32 émulé : contrôle du certificat sur événement (D039), connexion HTTPS conservée et certificat RSA 2048 (D040) | Avant : 34 s à plus de 60 s avec la chaîne ECDSA P-384, Caddy coupant à 60 s ; interrogation de suivi de l'enrôlement à 47 s, connexion MQTT à 12 s ; vérification de la chaîne RSA du broker en 0,6 s. Après : mise en ligne en quelques secondes à confirmer dans Wokwi, à produire (#150) | [D039](journal/decisions/D039-controle-du-certificat-sur-evenement.md), [D040](journal/decisions/D040-connexion-https-conservee-et-certificat-rsa.md) |
-| Hachage argon2id, limite de 5 tentatives par minute | Connexion en 194 ms en médiane (lenteur voulue) | [Dossier technique](dossier-technique.md#valeurs-mesurées), [dossier sécurité](dossier-securite.md) |
-| API Fastify légère sur le VPS | Lectures : médiane de 4,7 à 12 ms, 95e centile sous 71 ms (`GET /v1/sites/{id}` 10,2 ms et 70,5 ms) ; robots (`/.env`, `/.git/HEAD`) : 404 en moins de 2 ms | [Dossier technique](dossier-technique.md#valeurs-mesurées) |
-| PostgreSQL et TimescaleDB, rétention de 30 jours | 25 600 lignes (3,7 MB) pour les panneaux et 2 338 lignes (808 kB) pour le site, après cinq heures de session | [Dossier technique](dossier-technique.md#valeurs-mesurées) |
-| Validation de toute entrée par les schémas Zod partagés | Les 63 schémas ont un exemple accepté et un exemple refusé | [Dossier sécurité](dossier-securite.md) |
-| Aucun secret dans le dépôt | `gitleaks` 8.30.1 : « no leaks found » sur 111 commits, toutes les branches (16 décembre) | [Dossier sécurité](dossier-securite.md) |
-| Analyse statique de l'APK | MobSF : 46/100, 2 points élevés (un faux positif de bibliothèque, un accepté), aucun traqueur ; nouvelle analyse de l'APK actuelle à produire | [Dossier sécurité, section 5.1](dossier-securite.md#51-analyse-statique-de-lapk-mobsf) |
-| Essais actifs contre le VPS | Seuls 22, 443 et 8081 ouverts ; jetons forgés (`alg: none`, signature falsifiée) refusés en 401 ; injection SQL rejetée en 422 ; MQTT sans certificat client refusé pendant la poignée de main TLS ; trafic du port exposé chiffré, celui du port interne lisible (16 décembre) | [Dossier sécurité, sections 5.2 et 5.3](dossier-securite.md#52-essais-actifs-contre-le-vps-16-décembre-2026) |
-| Broker en panne distinct d'objet hors ligne (#145) | Tests du bandeau et de la suspension du silence ; arrêt du conteneur `mqtt` sur le VPS le 16 décembre : `broker: down` et bandeau en 7 s, aucune alerte `device_offline` en 80 s de panne, reprise en moins de 8 s ([dossier technique](dossier-technique.md#robustesse--disponibilité-du-broker-145)) | [Scénario de démonstration](scenario-demonstration.md) |
-| Production pilotée par l'ensoleillement, potentiomètre = pertes (D041) | Décision et tests ; mesure en démonstration : à produire | [D041](journal/decisions/D041-production-par-ensoleillement.md) |
+| Objet | Enrôlement par demande de certificat et acceptation par l'exploitant | 17 tests d'enrôlement, dont « aucune requête ni réponse ne contient de clé privée » ; acceptation en 284 ms en médiane |
+| Objet | Poignée de main TLS de l'ESP32 émulé : contrôle du certificat sur événement ([D039](journal/decisions/D039-controle-du-certificat-sur-evenement.md)), connexion HTTPS conservée et certificat RSA ([D040](journal/decisions/D040-connexion-https-conservee-et-certificat-rsa.md)) | Avant : 34 s à plus de 60 s avec la chaîne ECDSA P-384, que Caddy coupait à 60 s ; vérification d'une chaîne RSA en 0,6 s |
+| Broker | TLS mutuel, certificat par objet | 7 refus vérifiés sur 7 (sans certificat, expiré, autre autorité, révoqué, droits limités) ; connexion sans certificat refusée pendant la poignée de main |
+| Broker | Last Will et message retained pour la présence de l'objet | Arrêt de Wokwi détecté en 3,9 s et 2,2 s, contre plus de 60 s par la seule détection de silence |
+| Broker | Mesures en QoS 0, toutes les 5 s (site) et 10 s (panneaux) | Écart médian de 5,01 s et 10,00 s ; 10 % de mesures du site manquantes, dues aux redémarrages de Wokwi et aux bascules entre simulateur et ESP32, 1,6 % pour les panneaux |
+| API | Broker en panne distinct d'objet hors ligne | Arrêt du broker sur le VPS : `broker: down` et bandeau en 7 s, aucune alerte « objet hors ligne » en 80 s de panne, reprise en moins de 8 s |
+| API | Fastify sur le VPS | Lectures : médiane de 4,7 à 12 ms, 95e centile sous 71 ms ; connexion en 194 ms en médiane (lenteur voulue d'argon2id) |
+| Base | PostgreSQL et TimescaleDB, rétention de 30 jours | 25 600 lignes (3,7 MB) pour les panneaux et 2 338 lignes (808 kB) pour le site, après cinq heures de session |
+| App | Flux d'événements SSE plutôt que l'interrogation seule ([D037](journal/decisions/D037-flux-evenements-sse.md)) | 289 ms entre la publication d'une mesure et son arrivée dans l'app, pour moins de 2 s exigées |
+| App | Interrogations limitées, rien en arrière-plan | Environ 90 kB par minute pour un exploitant qui parcourt tous les onglets ; zéro en arrière-plan |
+| Pilotage | Consigne retained, validée par l'API puis par l'objet | 2 consignes appliquées en 0,01 s (objet joué par le simulateur, sur la même machine que l'API) |
+| Ensemble | Sécurité vérifiée de l'extérieur | Seuls trois ports ouverts ; jetons forgés refusés ; injection SQL rejetée ; trafic exposé chiffré ; aucun secret dans l'historique Git (gitleaks, 111 commits) |
+
+## Limites
+
+- **Wokwi simule l'ESP32 à environ la moitié du temps réel**, ce qui a obligé à allonger les délais de connexion. La poignée de main TLS y prend de 34 s à plus de 60 s, alors que la connexion réseau ne prend que 16 à 40 ms : c'est un effet de l'émulation, contourné par les décisions D039 et D040.
+- **La bibliothèque MQTT de l'ESP32 ne publie qu'en QoS 0** : un résultat de consigne peut se perdre, l'API le signale alors comme « sans réponse ».
+- **La latence d'une consigne de l'app jusqu'à l'ESP32 n'est pas encore mesurée** : la seule mesure porte sur l'objet joué par le simulateur.
+- **Une alerte qui se ferme puis se rouvre aussitôt** renvoie une notification.
+- **Les notifications push demandent une APK compilée** (pas Expo Go) et un projet Firebase.
+- **Le potentiomètre de Wokwi représente des pertes, pas la production** : un choix de simulation à expliquer pendant la démonstration.
 
 ## Avec un vrai ESP32
 
-Le projet tourne sur un ESP32 émulé. Avec un objet réel, ce qui change, et ce qui ne change pas :
-
 | Sujet | Ce qui changerait |
 |---|---|
-| Mise à jour du firmware | Aujourd'hui, recompilation et redémarrage de Wokwi, sans OTA. Sur un objet réel : OTA d'ESP-IDF signée, deux partitions et retour arrière automatique ([dossier sécurité, section 4](dossier-securite.md#4-mise-à-jour-du-firmware)) |
-| Intégrité du logiciel | Démarrage sécurisé (Secure Boot v2) : seule une image signée par la clé du projet démarre ; Wokwi ne simule pas l'eFuse |
-| Clé privée de l'objet | Aujourd'hui générée en mémoire vive à chaque démarrage, jamais écrite en flash. Avec le chiffrement de la flash, elle pourrait être conservée, et l'objet n'aurait plus à s'enrôler à chaque redémarrage ; un élément sécurisé serait l'étape suivante |
-| Fiabilité de la remontée | La bibliothèque MQTT utilisée ne publie qu'en QoS 0 : un résultat de consigne peut se perdre et apparaître « sans réponse ». Un client MQTT du firmware capable de publier en QoS 1 (comme le prévoit le contrat) supprimerait cette perte |
-| Poignée de main TLS | La lenteur de 34 s à plus de 60 s est un effet de l'émulation. Sur un ESP32 réel, la durée serait bien plus courte (non mesurée ici, à produire) ; la mémoire pour une session TLS (environ 40 ko selon D040) resterait à budgéter |
-| Alimentation | L'objet réel tourne sur batterie ou sur le site : économie d'énergie, reprise après coupure, durée de la reconnexion Wi-Fi ; rien de cela n'est simulé |
-| Capteurs réels | Ensoleillement, température, tension et courant demandent un étalonnage et un filtrage du bruit ; aujourd'hui, ce sont des composants Wokwi dont la valeur est lue sans dérive |
-| Réglages de temps | Plus besoin du temps accéléré ni de délais allongés pour Wokwi (environ la moitié du temps réel) |
-| Ce qui ne change pas | Le contrat des messages, l'enrôlement par CSR, le TLS mutuel, l'ACL, l'algorithme de pilotage et la double validation des consignes |
+| Mise à jour du firmware | Aujourd'hui, recompilation et redémarrage de Wokwi. Sur un objet réel : OTA signée, deux partitions et retour arrière automatique ([dossier sécurité, section 4](dossier-securite.md#4-mise-à-jour-du-firmware)) |
+| Intégrité du logiciel | Démarrage sécurisé : seule une image signée par la clé du projet démarre ; Wokwi ne le simule pas |
+| Clé privée de l'objet | Aujourd'hui générée en mémoire à chaque démarrage, jamais écrite. Avec le chiffrement de la flash, elle serait conservée et l'objet n'aurait plus à s'enrôler à chaque redémarrage |
+| Poignée de main TLS | Bien plus courte que dans l'émulation ; la mémoire d'une session TLS (environ 40 ko) reste à budgéter |
+| Alimentation | Économie d'énergie, reprise après coupure, reconnexion Wi-Fi : rien de cela n'est simulé |
+| Capteurs réels | Étalonnage et filtrage du bruit ; dans Wokwi, les valeurs sont lues sans dérive |
+| Réglages de temps | Plus besoin du temps accéléré ni des délais allongés |
+| Ce qui ne change pas | Le contrat des messages, l'enrôlement, le TLS mutuel, les droits par objet, l'algorithme de pilotage et la double validation des consignes |
+
+## Améliorations
+
+1. **Publier en QoS 1 depuis l'objet.** C'est la limite qui touche le plus l'exploitant : un résultat de consigne perdu apparaît comme une consigne sans réponse. Le contrat des messages prévoit déjà le QoS 1 ; il faut un client MQTT du firmware qui le prenne en charge.
+2. **Mesurer la latence de bout en bout avec l'ESP32**, de l'appui dans l'app au résultat affiché, pour vérifier l'objectif de quelques secondes dans les conditions réelles de la démonstration.
+3. **Mettre à jour le firmware à distance (OTA signée).** Sans elle, corriger une faille sur un parc réel demande d'intervenir sur chaque objet ; c'est aussi une exigence de la norme ETSI EN 303 645.
 
 ## Où on en est
 
-**Fait** : l'API, la base, le simulateur, le firmware, tous les écrans de l'app branchés sur l'API, le mode hors ligne, les alertes, les notifications et le pilotage, vérifiés de bout en bout dans Wokwi ; la sécurité de l'objet (TLS mutuel du broker, enrôlement par l'API, écran « Objets », enrôlement du simulateur et du firmware) ; le déploiement sur le VPS (#54) et l'APK (#53) ; le dossier sécurité (#51), les tests (#52) et la documentation (#55) ; les bonus vue 3D (#58, corrigée par #148, vérifiée sur le téléphone), rotation des panneaux (#59), flux d'événements (#60) et ajout par QR code (#63) ; le bandeau « broker en panne » (#145) ; la production pilotée par l'ensoleillement (#152). Les vérifications des issues du socle #20, #38, #39, #40 et #62 sont closes.
-
-**En cours** (pull requests ouvertes, non fusionnées) :
-- #155 : vue 3D immersive (#154) ;
-- #157 : réglages de départ de Wokwi à 50 000 lux et 14 % de pertes (#156) ;
-- #158 : numéro de série sans zéro de tête (#146).
+**Fait** : l'API, la base, le simulateur et le firmware ; tous les écrans de l'app branchés sur l'API, avec le mode hors ligne, les alertes, les notifications et le pilotage, vérifiés de bout en bout dans Wokwi ; la sécurité de l'objet (TLS mutuel, enrôlement, révocation, écran « Objets ») ; le déploiement sur le VPS et l'APK ; le logo et l'icône de l'app ; les bonus : vue 3D immersive, rotation des panneaux, flux d'événements, ajout par QR code et bandeau « broker en panne ».
 
 **Reste à faire** :
-1. la démonstration et sa répétition (#56) ;
-2. les valeurs de performance d'une session de démonstration (#110 : la commande et une première session sur le VPS existent), dont la latence d'une consigne envoyée depuis l'app à l'ESP32 de Wokwi ;
-3. le logo de l'app (#141) ;
-4. le point final du journal (#57).
 
-Le détail de chaque issue est dans [les besoins fonctionnels](conception/04-besoins-fonctionnels.md).
+1. la répétition complète de la démonstration ;
+2. la latence d'une consigne jusqu'à l'ESP32 et une nouvelle analyse MobSF de l'APK actuelle ;
+3. le point final du journal.
 
-Les notions du module utilisées par le projet, avec leurs sources : [notions et sources](notions-et-sources.md).
+Le détail de chaque besoin est dans [les besoins fonctionnels](conception/04-besoins-fonctionnels.md), et les notions du module utilisées par le projet, avec leurs sources, dans [notions et sources](notions-et-sources.md).
