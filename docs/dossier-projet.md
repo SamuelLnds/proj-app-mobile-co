@@ -50,7 +50,11 @@ Le système livré comprend :
 
 Le serveur (broker, API, base, simulateur) tourne sur un VPS Debian. L'application est installée sur un téléphone de test à partir d'une APK.
 
-Le diagramme IDEF0 ci-dessous décompose le système en six fonctions : mesurer, transmettre, enregistrer, détecter les anomalies, restituer à l'utilisateur et piloter la batterie. L'état appliqué par l'objet revient dans la base, ce qui ferme la boucle.
+Le diagramme de contexte (A-0) présente le système comme une seule fonction : ses entrées (ensoleillement, production, température, consignes), ses contrôles (seuils, règles de pilotage, rôles), ses mécanismes et ses sorties.
+
+![IDEF0 A-0 : le système dans son contexte](conception/idef0/a-0.svg)
+
+Le diagramme A0 ci-dessous décompose ensuite le système en six fonctions : mesurer, transmettre, enregistrer, détecter les anomalies, restituer à l'utilisateur et piloter la batterie. L'état appliqué par l'objet revient dans la base, ce qui ferme la boucle.
 
 La fonction "Transmettre" repose sur MQTT : en TLS mutuel pour l'objet, qui passe par Internet, et en clair sur l'écoute locale du broker pour l'API et le simulateur, hébergés sur la même machine.
 
@@ -278,12 +282,22 @@ Le firmware exécuté lors de ces captures est la version du 15 décembre, où l
 
 La production réelle est toujours comparée à la production attendue (ensoleillement × 4 pour le site). Une alerte "production basse" s'ouvre si la production reste sous 70 % de l'attendu pendant une minute, et se ferme quand elle remonte à 80 %. Cet écart entre seuil d'ouverture et seuil de fermeture empêche une alerte de clignoter autour d'une valeur. La règle ne s'applique qu'au-dessus de 100 W/m² d'ensoleillement, pour ne pas alerter la nuit. Le même principe de double seuil s'applique à la surchauffe et à la batterie faible ou pleine ; les alertes "objet hors ligne" et "consigne sans réponse" se ferment, elles, sur un événement (retour de l'objet, réponse tardive). Une alerte importante déclenche une notification push, sans aucune donnée personnelle.
 
+
+Le zoom IDEF0 sur la fonction A4 détaille cette chaîne : calcul de la production attendue, évaluation des règles avec hystérésis, ouverture ou résolution de l'alerte, puis notification.
+
+![IDEF0 A4 : détection des anomalies et alertes](conception/idef0/a4.svg)
+
 ### 4.5 Une commande sans effet de bord
 
 - L'API refuse une consigne si l'utilisateur n'est pas exploitant (403), si une valeur est hors bornes (422) ou si l'objet est hors ligne (409), sans rien publier. Tests : "refuse un lecteur (403) et une requête sans jeton (401), sans rien enregistrer", "refuse les valeurs invalides avec 422", "refuse avec 409 DEVICE_OFFLINE si l'objet n'est pas en ligne".
 - L'objet applique la consigne dans les limites de la batterie : jamais sous 20 % en restitution, charge limitée à 3 000 W, charge refusée si la batterie est pleine.
 - La consigne étant retained, un objet qui redémarre retrouve l'état voulu, et non une valeur par défaut.
 - L'algorithme de pilotage du firmware (C++) est compilé et confronté à celui du simulateur (TypeScript) sur une grille d'entrées et sur chaque ligne du tableau des statuts renvoyés, y compris le cas "appliquée en partie, 75 %" (`firmware-control.test.ts`, exécuté en intégration continue).
+
+
+Le zoom IDEF0 sur la fonction A6 suit une consigne de bout en bout : saisie et confirmation dans l'application, validation et publication par l'API, application de l'algorithme par l'objet, puis compte rendu de l'état appliqué.
+
+![IDEF0 A6 : pilotage de la répartition batterie / réseau](conception/idef0/a6.svg)
 
 ## 5. Robustesse et reprise
 
