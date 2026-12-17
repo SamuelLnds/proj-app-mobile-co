@@ -100,6 +100,41 @@ describe("client MQTT de l'API", () => {
   });
 });
 
+describe("drapeau retain des messages reçus", () => {
+  function connected() {
+    const fake = fakeMqtt();
+    const onMessage = vi.fn();
+    createMqttClient(
+      { url: "mqtt://127.0.0.1:1883", username: "api", password: "secret" },
+      onMessage,
+      fakeLogger(),
+      () => fake as unknown as MqttClient,
+    );
+    return { fake, onMessage };
+  }
+  const payload = Buffer.from('{"v":1,"status":"offline"}');
+
+  it("le client transmet le drapeau retain du paquet reçu", () => {
+    const { fake, onMessage } = connected();
+    // Message rejoué par le broker à l'abonnement : retain à vrai.
+    fake.emit("message", "solar/SITE01/status", payload, { retain: true });
+    // Message publié en direct à un abonné déjà connecté : retain à faux, même si publié retained.
+    fake.emit("message", "solar/SITE01/status", payload, { retain: false });
+    expect(onMessage).toHaveBeenNthCalledWith(1, "solar/SITE01/status", payload, true);
+    expect(onMessage).toHaveBeenNthCalledWith(2, "solar/SITE01/status", payload, false);
+  });
+
+  it("l'aiguillage le transmet au service du statut (faux par défaut)", async () => {
+    const deviceStatus = vi.fn(async () => {});
+    const handle = createMessageHandler({ deviceStatus }, fakeLogger());
+    await handle("solar/SITE01/status", payload, true);
+    await handle("solar/SITE01/status", payload);
+    const status = { v: MESSAGE_VERSION, status: "offline" };
+    expect(deviceStatus).toHaveBeenNthCalledWith(1, "SITE01", status, expect.any(Date), true);
+    expect(deviceStatus).toHaveBeenNthCalledWith(2, "SITE01", status, expect.any(Date), false);
+  });
+});
+
 describe("aiguillage des messages MQTT", () => {
   it("transmet une mesure valide au service avec le code du site", async () => {
     const siteMeasurement = vi.fn(async () => {});

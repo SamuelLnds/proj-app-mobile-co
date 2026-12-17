@@ -353,7 +353,8 @@ sequenceDiagram
   API->>DB: devices.status = online
 
   Note over D,B: Coupure réseau de l'objet
-  B->>API: Last Will : statut offline
+  B->>API: Last Will : statut offline (non retained)
+  Note over API: Délai de grâce de 2 s : abandonné si le broker est perdu<br/>ou si l'objet publie entre-temps
   API->>DB: devices.status = offline
   API->>DB: INSERT alerts device_offline
   API->>X: Push « L'objet du site SITE01 est hors ligne » (jetons enregistrés)
@@ -373,7 +374,12 @@ sequenceDiagram
 
 Si le Last Will n'arrive pas (cas d'une connexion qui reste ouverte sans trafic), le **planificateur** passe l'objet en `offline` lorsqu'aucun message n'a été reçu depuis **60 s**.
 
-**Broker en panne ≠ objet hors ligne** ([#145](04-besoins-fonctionnels.md)) : quand le client MQTT de l'API est déconnecté du broker, l'API ne reçoit plus rien, quel que soit l'état de l'objet. Le silence ne prouve alors rien : tant que le client est déconnecté, le planificateur ne passe aucun objet en `offline` et n'ouvre aucune alerte. À la reconnexion, le délai de 60 s repart de zéro (les objets republient, et l'API relit les messages retained) : aucun objet n'est déclaré hors ligne avant 60 s de silence **depuis le retour du broker**. L'API signale l'état du broker par `GET /v1/health` (`broker`), et l'app affiche un bandeau « Broker MQTT indisponible » (état des objets inconnu), distinct du bandeau « Hors ligne » du téléphone.
+**Broker en panne ≠ objet hors ligne** ([#145](04-besoins-fonctionnels.md)) : quand le client MQTT de l'API est déconnecté du broker, l'API ne reçoit plus rien, quel que soit l'état de l'objet. Le silence ne prouve alors rien : tant que le client est déconnecté, le planificateur ne passe aucun objet en `offline` et n'ouvre aucune alerte. À la reconnexion, le délai de 60 s repart de zéro (les objets republient, et l'API relit les messages retained) : aucun objet n'est déclaré hors ligne avant 60 s de silence **depuis le retour du broker**.
+
+**Messages retained rejoués et Last Will d'un broker qui s'arrête** ([#164](04-besoins-fonctionnels.md)) : deux règles complètent la précédente.
+
+- Un message `status` reçu avec le drapeau MQTT `retain` est un message **rejoué par le broker à l'abonnement** (un abonné déjà connecté reçoit un message publié avec `retain` sans ce drapeau, règle MQTT 3.1.1 [MQTT-3.3.1-8] et [MQTT-3.3.1-9]) : il peut dater d'avant une coupure. Il ne change ni `devices.status` ni les alertes ; il peut seulement mettre à jour `devices.firmware_version`. Un `state` ou un `tracker/state` retained rejoué n'est pas non plus un signe de vie de l'objet (il est traité comme donnée, sans toucher au statut). Seuls décident les messages frais de l'objet (statut non retained, mesures, état appliqué) et la règle de silence, qui reprend 60 s après la reconnexion.
+- Un `offline` frais (Last Will publié par le broker) n'est appliqué qu'après un **délai de grâce** `DEVICE_OFFLINE_GRACE_S` (2 s). Il est abandonné, avec un message au journal, si le client MQTT de l'API perd la connexion au broker pendant ce délai (un broker qui s'arrête publie les Last Will des clients connectés juste avant de couper l'API) ou si un message frais de l'objet arrive pendant ce délai. Le délai de détection d'un Last Will est donc d'environ `DEVICE_OFFLINE_GRACE_S`. L'API signale l'état du broker par `GET /v1/health` (`broker`), et l'app affiche un bandeau « Broker MQTT indisponible » (état des objets inconnu), distinct du bandeau « Hors ligne » du téléphone.
 
 ### 4.5 Ouverture d'une alerte et notification (UC10)
 
@@ -647,12 +653,11 @@ Seule la commande en vigueur (la plus récente du site) peut être confirmée. L
 stateDiagram-v2
   [*] --> unknown
   unknown --> online : premier message reçu
-  unknown --> offline : Last Will retained relu au démarrage de l'API
-  online --> offline : Last Will reçu ou silence de 60 s (broker connecté depuis au moins 60 s)
-  offline --> online : statut online ou message reçu
+  online --> offline : Last Will frais confirmé après 2 s (broker toujours connecté, objet muet) ou silence de 60 s (broker connecté depuis au moins 60 s)
+  offline --> online : statut online frais ou message frais reçu
 ```
 
-Le Last Will est publié par le broker : il change le statut mais pas `devices.last_seen_at`, qui ne retient que les messages de l'objet lui-même. Le silence de 60 s n'est évalué que lorsque le client MQTT de l'API est connecté, et seulement 60 s après chaque (re)connexion : un broker en panne ne fait jamais passer un objet `offline` ([#145](04-besoins-fonctionnels.md)).
+Le Last Will est publié par le broker : il change le statut (après le délai de grâce de 2 s) mais pas `devices.last_seen_at`, qui ne retient que les messages de l'objet lui-même. Un statut retained rejoué à l'abonnement (`online` comme `offline`) est ignoré ([#164](04-besoins-fonctionnels.md)). Le silence de 60 s n'est évalué que lorsque le client MQTT de l'API est connecté, et seulement 60 s après chaque (re)connexion : un broker en panne ne fait jamais passer un objet `offline` ([#145](04-besoins-fonctionnels.md)).
 
 ### 5.3 Alerte (`alert_status`)
 
@@ -694,7 +699,7 @@ stateDiagram-v2
 | `battery_full` | Niveau ≥ 95 % | Niveau ≤ 90 % | `info` | Site | « Batterie pleine sur {site} : la charge est suspendue » |
 | `setpoint_rejected` | Consigne passée en `rejected` | Nouvelle consigne envoyée sur le site | `warning` | Site | « Consigne refusée sur {site} : {raison} » |
 | `setpoint_no_response` | Consigne passée en `no_response` | Réponse reçue ou nouvelle consigne | `critical` | Site | « L'objet du site {site} ne répond pas à la consigne » |
-| `device_offline` | Objet passé en `offline` (Last Will, ou silence de 60 s **broker connecté**) | Objet de nouveau `online` | `critical` | Site | « L'objet du site {site} est hors ligne » |
+| `device_offline` | Objet passé en `offline` (Last Will frais confirmé après 2 s sans perte du broker, ou silence de 60 s **broker connecté**) | Objet de nouveau `online` | `critical` | Site | « L'objet du site {site} est hors ligne » |
 
 **Calculs :**
 
