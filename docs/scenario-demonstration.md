@@ -4,7 +4,7 @@ L'oral a trois temps : une courte présentation avec quelques diapos, la démons
 
 ## 1. Présentation
 
-Une diapo par point, tirées de la [synthèse](synthese-projet.md) :
+Une diapo par point, tirées du [dossier de projet](dossier-projet.md) :
 
 1. **Le projet** : superviser et piloter un parc de 20 panneaux ; deux profils, lecteur et exploitant.
 2. **Architecture** : ESP32 dans Wokwi, broker Mosquitto, API Fastify, PostgreSQL et TimescaleDB sur un VPS, app Expo (le schéma de la synthèse).

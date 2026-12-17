@@ -19,7 +19,7 @@ Application mobile de supervision et de pilotage d'un petit parc solaire (module
                                               (SQLite local)
 ```
 
-Les documents de conception **font foi sur le code** (voir la [carte des documents](#10-carte-des-documents)). Pour présenter le projet à l'oral : [`docs/synthese-projet.md`](docs/synthese-projet.md).
+Les documents de conception **font foi sur le code** (voir la [carte des documents](#10-carte-des-documents)). Dossier de projet (technique et sécurité, avec ses preuves) : [`docs/dossier-projet.md`](docs/dossier-projet.md), exporté en [PDF](docs/dossier-projet.pdf).
 
 ## Table des matières
 
@@ -238,17 +238,17 @@ git checkout -- apps/mobile/tsconfig.json
 
 ### 3.3 Autres scripts utiles
 
-| Commande                                                            | Effet                                                                                                         |
-| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `pnpm db:up` · `pnpm db:down`                                       | Démarre la base, ou arrête la base et le broker (Docker Compose, `infra/docker-compose.yml`)                  |
-| `pnpm mqtt:setup` · `pnpm mqtt:up`                                  | Prépare puis démarre le broker                                                                                |
-| `pnpm mqtt:reload`                                                  | Fait relire l'ACL des objets et la liste de révocation au broker                                              |
-| `pnpm mqtt:check-devices`                                           | Vérifie le TLS mutuel de l'écoute 8883 sur le broker démarré                                                  |
-| `pnpm perf:report -- --from <date> --to <date> --log <journal>`     | Indicateurs de performance d'une période ([dossier technique](docs/dossier-technique.md#1-méthode-de-mesure)) |
-| `pnpm firmware:secrets --host <hôte> --port <port> --api-url <url>` | Génère `firmware/site-device/include/secrets.h` (ignoré par Git)                                              |
-| `pnpm --filter api dev`                                             | API seule (rechargement automatique)                                                                          |
-| `pnpm --filter simulator dev` · `pnpm --filter simulator start`     | Simulateur seul (avec ou sans rechargement)                                                                   |
-| `pnpm --filter api db:generate`                                     | Génère une migration Drizzle après modification de `schema.ts`                                                |
+| Commande                                                            | Effet                                                                                                 |
+| ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `pnpm db:up` · `pnpm db:down`                                       | Démarre la base, ou arrête la base et le broker (Docker Compose, `infra/docker-compose.yml`)          |
+| `pnpm mqtt:setup` · `pnpm mqtt:up`                                  | Prépare puis démarre le broker                                                                        |
+| `pnpm mqtt:reload`                                                  | Fait relire l'ACL des objets et la liste de révocation au broker                                      |
+| `pnpm mqtt:check-devices`                                           | Vérifie le TLS mutuel de l'écoute 8883 sur le broker démarré                                          |
+| `pnpm perf:report -- --from <date> --to <date> --log <journal>`     | Indicateurs de performance d'une période ([dossier de projet](docs/dossier-projet.md#63-observation)) |
+| `pnpm firmware:secrets --host <hôte> --port <port> --api-url <url>` | Génère `firmware/site-device/include/secrets.h` (ignoré par Git)                                      |
+| `pnpm --filter api dev`                                             | API seule (rechargement automatique)                                                                  |
+| `pnpm --filter simulator dev` · `pnpm --filter simulator start`     | Simulateur seul (avec ou sans rechargement)                                                           |
+| `pnpm --filter api db:generate`                                     | Génère une migration Drizzle après modification de `schema.ts`                                        |
 
 ## 4. Build de développement de l'app et notifications push
 
@@ -518,17 +518,15 @@ Reste à faire, dans l'ordre (spécifications dans [`docs/conception/04-besoins-
 3. **Livraison** : #54 (VPS, enrôlement en HTTPS), #53 (APK), #110 (valeurs d'une session sur le VPS), #56 (démonstration), #57 (point final du journal).
 4. **Bonus** : #58 à #60, #63.
 
-Le détail, issue par issue, est dans [`docs/synthese-projet.md`](docs/synthese-projet.md) (section « État d'avancement et suite »). L'état à jour : `gh issue list --state open --limit 100`.
+Les limites et les améliorations sont dans [`docs/dossier-projet.md`](docs/dossier-projet.md#7-limites-et-perspectives). L'état à jour : `gh issue list --state open --limit 100`.
 
 ## 10. Carte des documents
 
 | Pour…                                                                                      | Lire                                                                                                                                                                                              |
 | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Règles de travail (langue, Git, commandes, sécurité)                                       | [`CLAUDE.md`](CLAUDE.md)                                                                                                                                                                          |
-| Présenter le projet à l'oral                                                               | [`docs/synthese-projet.md`](docs/synthese-projet.md)                                                                                                                                              |
-| Indicateurs de performance et autres éléments techniques                                   | [`docs/dossier-technique.md`](docs/dossier-technique.md)                                                                                                                                          |
+| Dossier de projet : architecture, mesures, robustesse, sécurité et preuves                 | [`docs/dossier-projet.md`](docs/dossier-projet.md)                                                                                                                                                |
 | Dérouler la démonstration live (gestes, consigne appliquée puis refusée, plans de secours) | [`docs/scenario-demonstration.md`](docs/scenario-demonstration.md)                                                                                                                                |
-| Menaces, mesures de sécurité et leurs preuves, MobSF, RGPD, ETSI EN 303 645                | [`docs/dossier-securite.md`](docs/dossier-securite.md)                                                                                                                                            |
 | Périmètre et contexte                                                                      | [`docs/etude-faisabilite-parc-solaire.md`](docs/etude-faisabilite-parc-solaire.md)                                                                                                                |
 | Tables, colonnes, enums, SQL                                                               | [`docs/conception/01-modele-donnees.md`](docs/conception/01-modele-donnees.md)                                                                                                                    |
 | Comportements, séquences, règles d'alerte, algorithme                                      | [`docs/conception/02-uml.md`](docs/conception/02-uml.md)                                                                                                                                          |

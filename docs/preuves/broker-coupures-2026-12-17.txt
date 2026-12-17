@@ -1,0 +1,30 @@
+== Journal de l API (journalctl -u solar-api), essais du 17 décembre 2026, objet (ESP32 Wokwi) en ligne au départ ==
+Essai 1 : docker stop infra-mqtt-1 à 12:56:44Z, docker start à 12:58:12Z. Essai 2 : docker kill infra-mqtt-1 à 12:58:57Z, docker start à 13:00:15Z.
+2026-12-17T12:56:44.626Z Statut de l'objet modifié {"from":"online","to":"offline"}
+2026-12-17T12:56:44.629Z Alerte ouverte {"type":"device_offline"}
+2026-12-17T12:56:44.634Z Broker MQTT injoignable 
+2026-12-17T12:56:51.670Z Broker MQTT déconnecté : la détection des objets silencieux est suspendue 
+2026-12-17T12:58:14.702Z Connecté au broker MQTT 
+2026-12-17T12:58:14.708Z Abonné aux topics de l'API 
+2026-12-17T12:58:14.801Z Alertes résolues {"types":["device_offline"]}
+2026-12-17T12:58:21.679Z Broker MQTT reconnecté : détection des objets silencieux reprise dans 60 s 
+2026-12-17T12:58:57.919Z Broker MQTT injoignable 
+2026-12-17T12:59:01.681Z Broker MQTT déconnecté : la détection des objets silencieux est suspendue 
+2026-12-17T13:00:18.006Z Connecté au broker MQTT 
+2026-12-17T13:00:18.006Z Abonné aux topics de l'API 
+2026-12-17T13:00:18.205Z Statut de l'objet modifié {"from":"online","to":"offline"}
+2026-12-17T13:00:18.218Z Alerte ouverte {"type":"device_offline"}
+2026-12-17T13:00:21.693Z Broker MQTT reconnecté : détection des objets silencieux reprise dans 60 s 
+
+== Journal du broker (docker logs infra-mqtt-1) : connexions de device-site01 ==
+2026-12-17T12:46:57Z New client connected from <ip>:55505 as device-site01 (p4, c1, k60, u'device-site01').
+2026-12-17T12:46:57Z Client device-site01 negotiated TLSv1.2 cipher ECDHE-RSA-AES256-GCM-SHA384
+2026-12-17T12:52:46Z Client device-site01 [<ip>:55505] disconnected: exceeded timeout.
+2026-12-17T12:53:03Z New client connected from <ip>:61200 as device-site01 (p4, c1, k60, u'device-site01').
+2026-12-17T12:53:03Z Client device-site01 negotiated TLSv1.2 cipher ECDHE-RSA-AES256-GCM-SHA384
+2026-12-17T12:58:12Z Restored 5 retained messages
+2026-12-17T12:58:23Z New client connected from <ip>:56664 as device-site01 (p4, c1, k60, u'device-site01').
+2026-12-17T12:58:23Z Client device-site01 negotiated TLSv1.2 cipher ECDHE-RSA-AES256-GCM-SHA384
+2026-12-17T13:00:15Z Restored 5 retained messages
+2026-12-17T13:00:25Z New client connected from <ip>:62616 as device-site01 (p4, c1, k60, u'device-site01').
+2026-12-17T13:00:25Z Client device-site01 negotiated TLSv1.2 cipher ECDHE-RSA-AES256-GCM-SHA384

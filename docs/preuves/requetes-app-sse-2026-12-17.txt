@@ -1,0 +1,14 @@
+Requêtes de l'application vers l'API, flux d'événements (SSE) ouvert
+Téléphone de test sur l'écran Supervision, sans interaction, du 2026-12-17T12:51:15Z au 2026-12-17T12:56:16Z (5 min).
+Source : journal de l'API (journalctl -u solar-api), requêtes regroupées par route pour l'adresse du téléphone.
+
+146 requêtes en 5 min, soit 29 par minute :
+    58 GET /v1/health                    (bandeau du broker, toutes les 5 s, indépendant du flux)
+    34 GET /v1/sites/{id}                (relu à chaque signal du flux, une mesure de l'objet toutes les 5 à 10 s dans Wokwi)
+    33 GET /v1/sites                     (liste des sites, relue avec le site)
+    10 GET /v1/enrollments               (deux requêtes par minute, au lieu de deux toutes les 5 s sans flux)
+     6 GET /v1/alerts                    (environ une par minute, au lieu d'une toutes les 5 s sans flux)
+     5 GET /v1/sites/{id}/measurements   (une par minute, au lieu d'une toutes les 30 s sans flux)
+
+Attendu sans flux (périodes de apps/mobile/src/api/hooks.ts) pour les quatre dernières lignes sur 5 min :
+    enrollments 120, alerts 60, measurements 10.

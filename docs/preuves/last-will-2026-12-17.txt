@@ -1,0 +1,28 @@
+== Journal du broker (docker logs infra-mqtt-1) ==
+2026-12-15T10:06:02Z New client connected from <ip>:52108 as device-site01 (p4, c1, k60, u'device-site01').
+2026-12-15T10:06:02Z Client device-site01 negotiated TLSv1.3 cipher TLS_AES_256_GCM_SHA384
+2026-12-15T13:18:52Z Client device-site01 [<ip>:52108] disconnected: connection closed by client.
+2026-12-15T13:22:22Z New client connected from <ip>:32155 as device-site01 (p4, c1, k60, u'device-site01').
+2026-12-15T13:22:22Z Client device-site01 negotiated TLSv1.2 cipher ECDHE-RSA-AES256-GCM-SHA384
+2026-12-15T13:32:12Z Client device-site01 [<ip>:32155] disconnected: exceeded timeout.
+2026-12-15T13:35:37Z New client connected from <ip>:65142 as device-site01 (p4, c1, k60, u'device-site01').
+2026-12-15T13:35:37Z Client device-site01 negotiated TLSv1.2 cipher ECDHE-RSA-AES256-GCM-SHA384
+2026-12-15T13:56:50Z Client device-site01 [<ip>:65142] disconnected: exceeded timeout.
+2026-12-15T14:42:22Z New client connected from <ip>:56588 as device-site01 (p4, c1, k60, u'device-site01').
+2026-12-15T14:42:22Z Client device-site01 negotiated TLSv1.2 cipher ECDHE-RSA-AES256-GCM-SHA384
+2026-12-15T14:48:36Z Client device-site01 [<ip>:56588] disconnected: exceeded timeout.
+2026-12-15T15:52:52Z New client connected from <ip>:49903 as device-site01 (p4, c1, k60, u'device-site01').
+2026-12-15T15:52:52Z Client device-site01 negotiated TLSv1.2 cipher ECDHE-RSA-AES256-GCM-SHA384
+2026-12-15T15:56:55Z Client device-site01 [<ip>:49903] disconnected: exceeded timeout.
+2026-12-16T08:16:09Z New client connected from <ip>:61947 as device-site01 (p4, c1, k60, u'device-site01').
+2026-12-16T08:16:09Z Client device-site01 negotiated TLSv1.2 cipher ECDHE-RSA-AES256-GCM-SHA384
+2026-12-16T08:40:20Z Client device-site01 [<ip>:61947] disconnected: exceeded timeout.
+2026-12-17T10:58:52Z New client connected from <ip>:64539 as device-site01 (p4, c1, k60, u'device-site01').
+2026-12-17T10:58:52Z Client device-site01 negotiated TLSv1.2 cipher ECDHE-RSA-AES256-GCM-SHA384
+2026-12-17T11:14:21Z Client device-site01 [<ip>:64539] disconnected: connection closed by client.
+
+== Journal de l API (journalctl -u solar-api), messages de statut et d alertes de l objet ==
+2026-12-17T10:58:52.564Z Statut de l'objet modifié {"siteCode":"SITE01","from":"offline","to":"online"}
+2026-12-17T10:58:52.570Z Alertes résolues {"types":["device_offline"]}
+2026-12-17T11:14:21.737Z Statut de l'objet modifié {"siteCode":"SITE01","from":"online","to":"offline"}
+2026-12-17T11:14:21.739Z Alerte ouverte {"type":"device_offline","severity":"critical"}
