@@ -25,7 +25,7 @@ Ce dossier trace **les études menées, les comparaisons, les choix et leur just
 | Date | Point | Résumé |
 |---|---|---|
 | 2026-11-06 | [Point de démarrage](points/2026-11-06-point-demarrage.md) (clos) | Choix du sujet, cadrage du périmètre, choix techniques, conception initiale |
-| — | Point final | À rédiger en fin de projet |
+| 2026-12-17 | [Point final](points/2026-12-17-point-final.md) (clos) | Réalisé face au prévu, décisions D022 à D043, bilan, pistes d'évolution |
 
 ## Index des décisions
 
@@ -72,5 +72,6 @@ Ce dossier trace **les études menées, les comparaisons, les choix et leur just
 | [D039](decisions/D039-controle-du-certificat-sur-evenement.md) | Contrôle du certificat de l'objet : sur événement (refus du broker), avec un contrôle de secours toutes les heures au lieu de 30 s | 2026-12-15 | Acceptée |
 | [D040](decisions/D040-connexion-https-conservee-et-certificat-rsa.md) | Enrôlement : connexion HTTPS conservée entre les requêtes et certificat RSA sur Caddy, pour supprimer les poignées de main TLS répétées | 2026-12-16 | Acceptée |
 | [D041](decisions/D041-production-par-ensoleillement.md) | Production du site et des panneaux pilotée par l'ensoleillement ; le potentiomètre devient les pertes du site (0 à 80 %), les panneaux suivent la part du site | 2026-12-16 | Acceptée |
-| [D042](decisions/D042-logo-repartition.md) | Logo « Répartition » : un bloc de production partagé entre batterie et réseau, pour l'icône et l'écran de démarrage | 2026-12-16 | Acceptée |
+| [D042](decisions/D042-logo-repartition.md) | Logo « Répartition » : un bloc de production partagé entre batterie et réseau, pour l'icône et l'écran de démarrage | 2026-12-16 | Acceptée |
+
 | [D043](decisions/D043-presence-autour-du-broker.md) | Présence de l'objet : statut retained rejoué ignoré et délai de grâce de 2 s avant d'appliquer un Last Will | 2026-12-17 | Acceptée |

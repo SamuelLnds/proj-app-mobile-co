@@ -4,7 +4,7 @@
 |---|---|
 | **Date** | 2026-11-06 |
 | **Statut** | Acceptée |
-| **Décideurs** | À compléter |
+| **Décideurs** | Samuel LANDAIS |
 | **Liens** | [Modèle de données](../../conception/01-modele-donnees.md) · [UML, UC17 et séquence 4.6](../../conception/02-uml.md) · [Cartographie, section 7](../../conception/03-cartographie-technique.md) |
 
 ## Contexte

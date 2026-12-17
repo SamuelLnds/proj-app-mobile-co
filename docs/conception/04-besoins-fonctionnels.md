@@ -1113,8 +1113,8 @@ M2 (données) et M8 (interface) avancent en parallèle après le socle ; M3 et M
 **Labels :** `type:docs`, `priority:core`
 
 **Critères d'acceptation :**
-- [ ] `docs/journal/points/` contient le point final : écarts entre prévu et réalisé, décisions de la période, bilan, pistes d'évolution.
-- [ ] Toutes les fiches de décision ont leurs décideurs renseignés.
+- [x] `docs/journal/points/` contient le point final : écarts entre prévu et réalisé, décisions de la période, bilan, pistes d'évolution.
+- [x] Toutes les fiches de décision ont leurs décideurs renseignés.
 
 **Dépend de :** #55
 

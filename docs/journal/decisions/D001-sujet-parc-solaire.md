@@ -4,7 +4,7 @@
 |---|---|
 | **Date** | 2026-11-06 |
 | **Statut** | Acceptée (validation par l'enseignant à confirmer) |
-| **Décideurs** | À compléter |
+| **Décideurs** | Samuel LANDAIS |
 | **Liens** | [Étude de faisabilité](../../etude-faisabilite-parc-solaire.md) |
 
 ## Contexte

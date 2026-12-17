@@ -4,7 +4,7 @@
 |---|---|
 | **Date** | 2026-11-06 |
 | **Statut** | Acceptée |
-| **Décideurs** | À compléter |
+| **Décideurs** | Samuel LANDAIS |
 | **Liens** | Issues #64 et #65 · [D023](D023-broker-mosquitto-auto-heberge.md) · [UML, section 7](../../conception/02-uml.md) |
 
 ## Contexte

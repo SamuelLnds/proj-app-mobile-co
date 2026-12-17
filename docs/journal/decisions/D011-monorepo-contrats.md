@@ -4,7 +4,7 @@
 |---|---|
 | **Date** | 2026-11-06 |
 | **Statut** | Acceptée |
-| **Décideurs** | À compléter |
+| **Décideurs** | Samuel LANDAIS |
 | **Liens** | [Cartographie technique](../../conception/03-cartographie-technique.md), sections 3 et 5.1 |
 
 ## Contexte

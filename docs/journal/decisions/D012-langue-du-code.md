@@ -4,7 +4,7 @@
 |---|---|
 | **Date** | 2026-11-06 |
 | **Statut** | Acceptée |
-| **Décideurs** | À compléter |
+| **Décideurs** | Samuel LANDAIS |
 | **Liens** | [Modèle de données, glossaire](../../conception/01-modele-donnees.md) · [Cartographie technique](../../conception/03-cartographie-technique.md) |
 
 ## Contexte

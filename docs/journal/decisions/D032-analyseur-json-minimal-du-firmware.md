@@ -4,7 +4,7 @@
 |---|---|
 | **Date** | 2026-11-26 |
 | **Statut** | Acceptée |
-| **Décideurs** | À compléter |
+| **Décideurs** | Samuel LANDAIS |
 | **Liens** | Issues #39, #40 · [Cartographie, section 5.5](../../conception/03-cartographie-technique.md) · [D024](D024-objet-simule-et-connexion-wokwi.md) |
 
 ## Contexte

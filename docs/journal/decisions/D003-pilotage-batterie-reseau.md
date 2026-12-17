@@ -4,7 +4,7 @@
 |---|---|
 | **Date** | 2026-11-06 |
 | **Statut** | Acceptée |
-| **Décideurs** | À compléter |
+| **Décideurs** | Samuel LANDAIS |
 | **Liens** | [Étude de faisabilité](../../etude-faisabilite-parc-solaire.md), section 4 · [UML, algorithme de pilotage](../../conception/02-uml.md) |
 
 ## Contexte

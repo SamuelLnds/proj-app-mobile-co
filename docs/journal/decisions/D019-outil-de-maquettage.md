@@ -4,7 +4,7 @@
 |---|---|
 | **Date** | 2026-11-06 |
 | **Statut** | Acceptée |
-| **Décideurs** | À compléter |
+| **Décideurs** | Samuel LANDAIS |
 | **Liens** | Issues #1 et #2 · [Charte graphique](../../conception/05-charte-graphique.md) |
 
 ## Contexte
