@@ -5,7 +5,7 @@
 | **Date** | 2026-11-27 |
 | **Statut** | Acceptée |
 | **Décideurs** | Le binôme |
-| **Liens** | Issue [#51](https://github.com/SamuelLnds/proj-app-mobile-co/issues/51) · [Dossier sécurité, section 6](../../dossier-securite.md) · [Modèle de données, `setpoints` et `device_enrollments`](../../conception/01-modele-donnees.md) |
+| **Liens** | Issue [#51](https://github.com/SamuelLnds/proj-app-mobile-co/issues/51) · [Dossier de projet, partie 2, section 7.1](../../dossier-projet.md#71-rgpd) · [Modèle de données, `setpoints` et `device_enrollments`](../../conception/01-modele-donnees.md) |
 
 ## Contexte
 
@@ -30,7 +30,7 @@ L'historique des consignes est une mesure de sûreté (qui a demandé quoi, et q
 
 ## Conséquences
 
-- Aucune migration ni route ; procédure SQL dans `docs/dossier-securite.md`.
+- Aucune migration ni route ; procédure SQL dans `docs/dossier-projet.md` (partie 2, section 7.1).
 - Un jeton d'accès déjà émis reste valable jusqu'à son expiration (8 h au plus), limite notée dans le dossier sécurité.
 - Pour une vraie exploitation, une route d'administration (rôle dédié) ferait la même opération.
 

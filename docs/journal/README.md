@@ -8,7 +8,7 @@ Ce dossier trace **les études menées, les comparaisons, les choix et leur just
 |---|---|---|
 | [`points/`](points/) | **Points d'étape** : synthèse datée de l'état du projet, des études menées et des décisions de la période | Au démarrage, à chaque jalon important, et à la fin du projet |
 | [`decisions/`](decisions/) | **Fiches de décision** (une par décision) : contexte, options comparées, choix, conséquences | Dès qu'un choix engage le projet (technologie, périmètre, architecture, organisation) |
-| [`../synthese-projet.md`](../synthese-projet.md) | **Synthèse du projet** : support d'oral (architecture, choix, mécanismes, état d'avancement, questions du jury) | À relire et mettre à jour à chaque jalon, avant la soutenance |
+| [`../dossier-projet.md`](../dossier-projet.md) | **Dossier de projet** : partie technique et partie sécurité, mesures et preuves ([`../preuves/`](../preuves/)) | En fin de projet |
 
 ## Règles
 
@@ -72,4 +72,5 @@ Ce dossier trace **les études menées, les comparaisons, les choix et leur just
 | [D039](decisions/D039-controle-du-certificat-sur-evenement.md) | Contrôle du certificat de l'objet : sur événement (refus du broker), avec un contrôle de secours toutes les heures au lieu de 30 s | 2026-12-15 | Acceptée |
 | [D040](decisions/D040-connexion-https-conservee-et-certificat-rsa.md) | Enrôlement : connexion HTTPS conservée entre les requêtes et certificat RSA sur Caddy, pour supprimer les poignées de main TLS répétées | 2026-12-16 | Acceptée |
 | [D041](decisions/D041-production-par-ensoleillement.md) | Production du site et des panneaux pilotée par l'ensoleillement ; le potentiomètre devient les pertes du site (0 à 80 %), les panneaux suivent la part du site | 2026-12-16 | Acceptée |
-| [D042](decisions/D042-logo-repartition.md) | Logo « Répartition » : un bloc de production partagé entre batterie et réseau, pour l'icône et l'écran de démarrage | 2026-12-16 | Acceptée |
+| [D042](decisions/D042-logo-repartition.md) | Logo « Répartition » : un bloc de production partagé entre batterie et réseau, pour l'icône et l'écran de démarrage | 2026-12-16 | Acceptée |
+| [D043](decisions/D043-presence-autour-du-broker.md) | Présence de l'objet : statut retained rejoué ignoré et délai de grâce de 2 s avant d'appliquer un Last Will | 2026-12-17 | Acceptée |

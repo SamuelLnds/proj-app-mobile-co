@@ -12,6 +12,11 @@ export const PANEL_MEASUREMENT_PERIOD_S = 10;
 export const SETPOINT_RESPONSE_TIMEOUT_S = 30;
 /** Délai de silence de l'objet avant de le déclarer hors ligne (s). */
 export const DEVICE_SILENCE_TIMEOUT_S = 60;
+/**
+ * Délai de grâce avant d'appliquer un Last Will `offline` (s) : un broker qui s'arrête publie le
+ * Last Will des clients connectés juste avant de couper l'API, qui peut alors l'annuler.
+ */
+export const DEVICE_OFFLINE_GRACE_S = 2;
 /** Délai sans mesure avant qu'un panneau soit en statut `no_data` (s). */
 export const PANEL_NO_DATA_TIMEOUT_S = 60;
 /** Écart maximal toléré entre l'horodatage d'un message et l'heure du serveur (s). */

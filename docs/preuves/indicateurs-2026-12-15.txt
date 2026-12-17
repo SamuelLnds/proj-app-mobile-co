@@ -1,0 +1,139 @@
+Indicateurs du 2026-12-15T09:00:00.000Z au 2026-12-15T14:00:00.000Z
+
+== Latence des consignes (responded_at - created_at, en secondes) ==
+ status  | consignes | mediane_s | p95_s | max_s 
+---------+-----------+-----------+-------+-------
+ applied |         2 |      0.01 |  0.01 |  0.01
+
+== Régularité des mesures du site (attendu : 5 s) ==
+ mesures | ecart_median_s | ecart_p95_s | ecart_max_s | manquantes_pct 
+---------+----------------+-------------+-------------+----------------
+    2351 |           5.01 |        5.03 |       309.0 |           14.4
+
+== Régularité des mesures des panneaux (attendu : 10 s) ==
+ panneaux | mesures | ecart_median_s | ecart_p95_s | ecart_max_s | manquantes_pct 
+----------+---------+----------------+-------------+-------------+----------------
+       20 |   27640 |          10.00 |       10.01 |       219.0 |            1.5
+
+== Détection d'un objet hors ligne (dernière mesure reçue -> ouverture de device_offline, attendu : moins de 70 s) ==
+        alerte_ouverte         |      derniere_mesure       | delai_s 
+-------------------------------+----------------------------+---------
+ 2026-12-15 13:18:52.845898+00 | 2026-12-15 13:18:48.918+00 |     3.9
+ 2026-12-15 13:31:46.200029+00 | 2026-12-15 13:31:44+00     |     2.2
+ 2026-12-15 13:48:56.300844+00 | 2026-12-15 13:47:29+00     |    87.3
+ 2026-12-15 13:56:26.335207+00 | 2026-12-15 13:55:13+00     |    73.3
+
+== Alertes par type (ouvertes sur la période, durée moyenne avant résolution) ==
+      type      | ouvertes | encore_actives | duree_moyenne_s 
+----------------+----------+----------------+-----------------
+ device_offline |        4 |              0 |             800
+ battery_full   |        1 |              0 |           11481
+
+== Volume stocké (hypertables, toutes périodes) ==
+     hypertable     | lignes | taille 
+--------------------+--------+--------
+ site_measurements  |   2559 | 960 kB
+ panel_measurements | 213540 | 30 MB
+
+
+== Temps de réponse de l'API (ms, journal Fastify) ==
+┌─────────┬─────────────────────────────────────────────────────────────────────────────────────────────────────────────┬──────────┬────────────┬────────┐
+│ (index) │ route                                                                                                       │ requetes │ mediane_ms │ p95_ms │
+├─────────┼─────────────────────────────────────────────────────────────────────────────────────────────────────────────┼──────────┼────────────┼────────┤
+│ 0       │ 'GET /v1/enrollments/{fingerprint}'                                                                         │ 451      │ 6.1        │ 11     │
+│ 1       │ 'GET /v1/sites/{id}'                                                                                        │ 198      │ 10.2       │ 70.5   │
+│ 2       │ 'GET /v1/sites'                                                                                             │ 178      │ 6.6        │ 25.2   │
+│ 3       │ 'GET /v1/enrollments'                                                                                       │ 142      │ 12         │ 37.5   │
+│ 4       │ 'GET /v1/sites/{id}/panels'                                                                                 │ 86       │ 29.4       │ 52.8   │
+│ 5       │ 'GET /v1/alerts'                                                                                            │ 73       │ 4.7        │ 13.4   │
+│ 6       │ 'GET /v1/sites/{id}/measurements'                                                                           │ 70       │ 6.1        │ 23.8   │
+│ 7       │ 'GET /'                                                                                                     │ 52       │ 0.8        │ 2.4    │
+│ 8       │ 'GET /v1/sites/{id}/setpoints'                                                                              │ 25       │ 5.3        │ 16.2   │
+│ 9       │ 'GET /favicon.ico'                                                                                          │ 13       │ 0.9        │ 1.6    │
+│ 10      │ 'POST /v1/push-tokens'                                                                                      │ 9        │ 3.8        │ 32.8   │
+│ 11      │ 'GET /v1/panels/{id}'                                                                                       │ 6        │ 10.9       │ 16.8   │
+│ 12      │ 'GET /v1/health'                                                                                            │ 5        │ 3.7        │ 16.3   │
+│ 13      │ 'GET /v1/panels/{id}/measurements'                                                                          │ 5        │ 7.2        │ 13     │
+│ 14      │ 'GET /robots.txt'                                                                                           │ 4        │ 0.4        │ 1.6    │
+│ 15      │ 'POST /v1/auth/login'                                                                                       │ 4        │ 193.9      │ 556.4  │
+│ 16      │ 'GET /.env'                                                                                                 │ 3        │ 0.6        │ 0.6    │
+│ 17      │ 'GET /.git/HEAD'                                                                                            │ 2        │ 0.3        │ 0.6    │
+│ 18      │ 'GET /.vscode/sftp.json'                                                                                    │ 2        │ 0.3        │ 0.5    │
+│ 19      │ 'GET /.well-known/security.txt'                                                                             │ 2        │ 0.4        │ 1.1    │
+│ 20      │ 'POST /v1/enrollments'                                                                                      │ 2        │ 51.5       │ 96.5   │
+│ 21      │ 'POST /v1/enrollments/{id}/accept'                                                                          │ 2        │ 284.1      │ 971    │
+│ 22      │ 'POST /v1/sites/{id}/setpoints'                                                                             │ 2        │ 14.1       │ 14.3   │
+│ 23      │ 'GET /config.php'                                                                                           │ 1        │ 0.5        │ 0.5    │
+│ 24      │ 'GET /config.xml'                                                                                           │ 1        │ 0.4        │ 0.4    │
+│ 25      │ 'GET /terraform.tfstate'                                                                                    │ 1        │ 0.3        │ 0.3    │
+│ 26      │ 'GET /server.key'                                                                                           │ 1        │ 0.6        │ 0.6    │
+│ 27      │ 'GET /phpinfo.php'                                                                                          │ 1        │ 1.2        │ 1.2    │
+│ 28      │ 'GET /docker-compose.yml'                                                                                   │ 1        │ 3          │ 3      │
+│ 29      │ 'GET /secrets.json'                                                                                         │ 1        │ 0.6        │ 0.6    │
+│ 30      │ 'GET /.npmrc'                                                                                               │ 1        │ 0.3        │ 0.3    │
+│ 31      │ 'GET /.bash_history'                                                                                        │ 1        │ 0.6        │ 0.6    │
+│ 32      │ 'GET /storage/logs/laravel.log'                                                                             │ 1        │ 1.1        │ 1.1    │
+│ 33      │ 'GET /.env.production'                                                                                      │ 1        │ 0.3        │ 0.3    │
+│ 34      │ 'GET /backup.sql'                                                                                           │ 1        │ 0.6        │ 0.6    │
+│ 35      │ 'GET /.ssh/id_ed25519'                                                                                      │ 1        │ 0.4        │ 0.4    │
+│ 36      │ 'GET /actuator/heapdump'                                                                                    │ 1        │ 0.3        │ 0.3    │
+│ 37      │ 'GET /.svn/wc.db'                                                                                           │ 1        │ 0.3        │ 0.3    │
+│ 38      │ 'GET /dump.sql'                                                                                             │ 1        │ 0.3        │ 0.3    │
+│ 39      │ 'GET /backup.tar.gz'                                                                                        │ 1        │ 0.4        │ 0.4    │
+│ 40      │ 'GET /backup.zip'                                                                                           │ 1        │ 0.3        │ 0.3    │
+│ 41      │ 'GET /.ssh/id_rsa'                                                                                          │ 1        │ 0.4        │ 0.4    │
+│ 42      │ 'GET /wp-admin/setup-config.php'                                                                            │ 1        │ 0.4        │ 0.4    │
+│ 43      │ 'GET /database.sql'                                                                                         │ 1        │ 0.4        │ 0.4    │
+│ 44      │ 'GET /creds/firebase-credentials.json'                                                                      │ 1        │ 1          │ 1      │
+│ 45      │ 'GET /keys/google-credentials.json'                                                                         │ 1        │ 0.4        │ 0.4    │
+│ 46      │ 'GET /console/'                                                                                             │ 1        │ 1.4        │ 1.4    │
+│ 47      │ 'GET /server'                                                                                               │ 1        │ 1.5        │ 1.5    │
+│ 48      │ 'GET /server-status'                                                                                        │ 1        │ 1.8        │ 1.8    │
+│ 49      │ 'GET /about'                                                                                                │ 1        │ 0.3        │ 0.3    │
+│ 50      │ 'GET /login.action'                                                                                         │ 1        │ 0.9        │ 0.9    │
+│ 51      │ 'GET /___proxy_subdomain_whm/login'                                                                         │ 1        │ 0.6        │ 0.6    │
+│ 52      │ 'GET /___proxy_subdomain_cpanel'                                                                            │ 1        │ 0.3        │ 0.3    │
+│ 53      │ 'GET /v2/_catalog'                                                                                          │ 1        │ 0.4        │ 0.4    │
+│ 54      │ 'GET /.DS_Store'                                                                                            │ 1        │ 0.4        │ 0.4    │
+│ 55      │ 'GET /ecp/Current/exporttool/microsoft.exchange.ediscovery.exporttool.application'                          │ 1        │ 0.7        │ 0.7    │
+│ 56      │ 'GET /.git/config'                                                                                          │ 1        │ 1.3        │ 1.3    │
+│ 57      │ 'POST /graphql'                                                                                             │ 1        │ 124.5      │ 124.5  │
+│ 58      │ 'POST /api'                                                                                                 │ 1        │ 1.1        │ 1.1    │
+│ 59      │ 'POST /api/graphql'                                                                                         │ 1        │ 2.6        │ 2.6    │
+│ 60      │ 'POST /graphql/api'                                                                                         │ 1        │ 0.8        │ 0.8    │
+│ 61      │ 'POST /api/gql'                                                                                             │ 1        │ 1.4        │ 1.4    │
+│ 62      │ 'GET /s/734313e29363e2236313e2239313/_/;/META-INF/maven/com.atlassian.jira/jira-webapp-dist/pom.properties' │ 1        │ 1.1        │ 1.1    │
+│ 63      │ 'GET /config.json'                                                                                          │ 1        │ 1.9        │ 1.9    │
+│ 64      │ 'GET /telescope/requests'                                                                                   │ 1        │ 0.5        │ 0.5    │
+│ 65      │ 'GET /version'                                                                                              │ 1        │ 1.4        │ 1.4    │
+│ 66      │ 'GET /info.php'                                                                                             │ 1        │ 1.2        │ 1.2    │
+│ 67      │ 'GET /actuator/env'                                                                                         │ 1        │ 0.9        │ 0.9    │
+│ 68      │ 'GET /trace.axd'                                                                                            │ 1        │ 0.6        │ 0.6    │
+│ 69      │ 'GET /@vite/env'                                                                                            │ 1        │ 0.6        │ 0.6    │
+│ 70      │ 'POST /'                                                                                                    │ 1        │ 0.7        │ 0.7    │
+│ 71      │ 'OPTIONS /'                                                                                                 │ 1        │ 0.5        │ 0.5    │
+│ 72      │ 'GET /debug/default/view'                                                                                   │ 1        │ 0.3        │ 0.3    │
+│ 73      │ 'GET /ads.txt'                                                                                              │ 1        │ 0.4        │ 0.4    │
+│ 74      │ 'GET /llms.txt'                                                                                             │ 1        │ 0.3        │ 0.3    │
+│ 75      │ 'GET /sitemap.xml'                                                                                          │ 1        │ 0.7        │ 0.7    │
+│ 76      │ 'GET /.well-known/assetlinks.json'                                                                          │ 1        │ 0.3        │ 0.3    │
+│ 77      │ 'GET /.well-known/apple-app-site-association'                                                               │ 1        │ 0.4        │ 0.4    │
+│ 78      │ 'GET /.well-known/openid-configuration'                                                                     │ 1        │ 1.2        │ 1.2    │
+│ 79      │ 'HEAD /'                                                                                                    │ 1        │ 2.3        │ 2.3    │
+│ 80      │ 'GET /static/style/sys_files/index.js'                                                                      │ 1        │ 0.6        │ 0.6    │
+│ 81      │ 'GET /assets/js/message.js'                                                                                 │ 1        │ 0.2        │ 0.2    │
+│ 82      │ 'GET /Assets/js/stutes.js'                                                                                  │ 1        │ 0.1        │ 0.1    │
+│ 83      │ 'GET /Assets/js/js.js'                                                                                      │ 1        │ 0.1        │ 0.1    │
+│ 84      │ 'GET /assets/js/auth.js'                                                                                    │ 1        │ 0.1        │ 0.1    │
+│ 85      │ 'GET /js/qrcode_twint.js'                                                                                   │ 1        │ 0.1        │ 0.1    │
+│ 86      │ 'GET /licensor.js'                                                                                          │ 1        │ 0.1        │ 0.1    │
+│ 87      │ 'GET /js/antibot-client.js'                                                                                 │ 1        │ 0.1        │ 0.1    │
+│ 88      │ 'GET /static/style/protect/index.js'                                                                        │ 1        │ 0.1        │ 0.1    │
+│ 89      │ 'GET /bot-connect.js'                                                                                       │ 1        │ 0.1        │ 0.1    │
+│ 90      │ 'GET /js/raif_ch.js'                                                                                        │ 1        │ 0.1        │ 0.1    │
+│ 91      │ 'GET /js/twint_ch.js'                                                                                       │ 1        │ 0.1        │ 0.1    │
+│ 92      │ 'GET /css/support_parent.css'                                                                               │ 1        │ 0.1        │ 0.1    │
+│ 93      │ 'GET /js/lkk_ch.js'                                                                                         │ 1        │ 0.1        │ 0.1    │
+│ 94      │ 'GET /assets/js/qr_modal.js'                                                                                │ 1        │ 0.1        │ 0.1    │
+│ 95      │ 'POST /v1/sites/{id}/tracker-commands'                                                                      │ 1        │ 12.9       │ 12.9   │
+└─────────┴─────────────────────────────────────────────────────────────────────────────────────────────────────────────┴──────────┴────────────┴────────┘

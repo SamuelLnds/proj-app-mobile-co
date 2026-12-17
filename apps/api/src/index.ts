@@ -223,19 +223,20 @@ const handleMessage = createMessageHandler(
       events.publish("panels", siteCode);
       await engine.evaluatePanelMeasurement(siteCode, panelCode, message, receivedAt);
     },
-    controlState: async (siteCode, state, receivedAt) => {
+    controlState: async (siteCode, state, receivedAt, retained) => {
       controlStates.set(siteCode, state);
-      await devices.recordActivityForSiteCode(siteCode, receivedAt);
+      // Un état retained rejoué à l'abonnement n'est pas un signe de vie de l'objet.
+      if (!retained) await devices.recordActivityForSiteCode(siteCode, receivedAt);
       await setpoints.recordState(siteCode, state, receivedAt);
       events.publish("site", siteCode);
     },
-    trackerState: async (siteCode, state, receivedAt) => {
-      await devices.recordActivityForSiteCode(siteCode, receivedAt);
+    trackerState: async (siteCode, state, receivedAt, retained) => {
+      if (!retained) await devices.recordActivityForSiteCode(siteCode, receivedAt);
       await tracker.recordState(siteCode, state, receivedAt);
       events.publish("site", siteCode);
     },
-    deviceStatus: async (siteCode, message, receivedAt) => {
-      await devices.recordStatus(siteCode, message, receivedAt);
+    deviceStatus: async (siteCode, message, receivedAt, retained) => {
+      await devices.recordStatus(siteCode, message, receivedAt, retained);
       events.publish("site", siteCode);
     },
   },
@@ -243,7 +244,7 @@ const handleMessage = createMessageHandler(
 );
 mqttClient = createMqttClient(
   { url: config.MQTT_URL, username: config.MQTT_USERNAME, password: config.MQTT_PASSWORD },
-  (topic, payload) => void handleMessage(topic, payload),
+  (topic, payload, retained) => void handleMessage(topic, payload, retained),
   app.log,
 );
 
