@@ -447,6 +447,8 @@ L'application et l'objet ne s'authentifient pas de la même façon. Un utilisate
 
 **Enrôlement de l'objet.** Au démarrage, l'ESP32 génère sa clé en mémoire et envoie à l'API une demande de certificat, sans clé privée. L'exploitant compare dans l'application l'empreinte affichée avec celle du moniteur série de l'objet, puis accepte. L'API signe le certificat avec l'autorité des objets, impose son nom commun et inscrit l'objet dans les droits du broker. Une révocation l'inscrit dans la liste de révocation et lui retire immédiatement ses droits.
 
+**Durée du certificat.** L'exploitant fixe la durée du certificat à l'acceptation : 8 h par défaut, une semaine au plus. Cette durée courte découle de la conservation de la clé en mémoire vive, sans élément sécurisé : elle borne l'usage d'une clé divulguée et garantit qu'aucun accès ne survit à une révocation oubliée. Dans la simulation, l'objet se réenrôle d'ailleurs à chaque démarrage. Sur un objet réel dont la flash est chiffrée, la clé serait conservée et l'objet renouvellerait lui-même son certificat avant l'expiration, selon une durée fixe ; le choix manuel ne sert qu'aux besoins de la démonstration.
+
 ## 2. Actifs et menaces
 
 | Actif | Pourquoi il compte |
