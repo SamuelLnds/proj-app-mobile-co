@@ -4,7 +4,7 @@
 |---|---|
 | **Date** | 2026-11-26 |
 | **Statut** | Acceptée |
-| **Décideurs** | À compléter |
+| **Décideurs** | Samuel LANDAIS |
 | **Liens** | Issues #65, #20 · [D023](D023-broker-mosquitto-auto-heberge.md) · [D024](D024-objet-simule-et-connexion-wokwi.md) · [D028](D028-hebergement-vps.md) · [Infra, README](../../../infra/README.md) |
 
 ## Contexte

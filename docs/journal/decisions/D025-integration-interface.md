@@ -4,7 +4,7 @@
 |---|---|
 | **Date** | 2026-11-06 |
 | **Statut** | Acceptée |
-| **Décideurs** | À compléter |
+| **Décideurs** | Samuel LANDAIS |
 | **Liens** | Milestone « Intégration de l'interface » (#68 à #76) · [Cartographie, section 5.3](../../conception/03-cartographie-technique.md) |
 
 ## Contexte

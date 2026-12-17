@@ -4,7 +4,7 @@
 |---|---|
 | **Date** | 2026-11-27 |
 | **Statut** | Proposée |
-| **Décideurs** | À compléter |
+| **Décideurs** | Samuel LANDAIS |
 | **Liens** | Issue [#59](https://github.com/SamuelLnds/proj-app-mobile-co/issues/59) · [D003](D003-pilotage-batterie-reseau.md) · [D007](D007-objet-wokwi.md) · [Cartographie, section 6](../../conception/03-cartographie-technique.md) · [UML, section 8](../../conception/02-uml.md) |
 
 ## Contexte

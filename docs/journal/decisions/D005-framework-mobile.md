@@ -4,7 +4,7 @@
 |---|---|
 | **Date** | 2026-11-06 |
 | **Statut** | Acceptée · notifications : push Expo rétabli par [D030](D030-notifications-push-expo-et-locales.md) (qui remplace [D029](D029-notifications-locales-et-ntfy.md)) |
-| **Décideurs** | À compléter |
+| **Décideurs** | Samuel LANDAIS |
 | **Liens** | [Cartographie technique](../../conception/03-cartographie-technique.md), section 4 |
 
 ## Contexte

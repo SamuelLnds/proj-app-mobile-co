@@ -4,7 +4,7 @@
 |---|---|
 | **Date** | 2026-11-06 |
 | **Statut** | Acceptée · remplace [D017](D017-icones-phosphor.md) sur le mode d'intégration |
-| **Décideurs** | À compléter |
+| **Décideurs** | Samuel LANDAIS |
 | **Liens** | Issue #68 · [Cartographie, section 5.3](../../conception/03-cartographie-technique.md) · `apps/mobile/src/theme/icon-paths.ts` |
 
 ## Contexte

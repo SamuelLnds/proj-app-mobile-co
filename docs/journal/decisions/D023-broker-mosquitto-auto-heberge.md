@@ -4,7 +4,7 @@
 |---|---|
 | **Date** | 2026-11-06 |
 | **Statut** | Acceptée |
-| **Décideurs** | À compléter |
+| **Décideurs** | Samuel LANDAIS |
 | **Liens** | Remplace [D008](D008-broker-hivemq-cloud.md) · Issue #11 · [Cartographie, sections 1, 5.6 et 6.3](../../conception/03-cartographie-technique.md) |
 
 ## Contexte
