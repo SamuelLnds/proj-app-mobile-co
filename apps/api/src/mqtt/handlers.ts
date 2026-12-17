@@ -26,20 +26,37 @@ export interface MessageServices {
     message: PanelMeasurement,
     receivedAt: Date,
   ) => Promise<void>;
-  controlState?: (siteCode: string, message: ControlState, receivedAt: Date) => Promise<void>;
-  deviceStatus?: (siteCode: string, message: DeviceStatus, receivedAt: Date) => Promise<void>;
+  /** `retained` : message rejoué par le broker à l'abonnement, donc pas un signe de vie de l'objet. */
+  controlState?: (
+    siteCode: string,
+    message: ControlState,
+    receivedAt: Date,
+    retained: boolean,
+  ) => Promise<void>;
+  deviceStatus?: (
+    siteCode: string,
+    message: DeviceStatus,
+    receivedAt: Date,
+    retained: boolean,
+  ) => Promise<void>;
   /** État du suiveur des panneaux (bonus #59). */
-  trackerState?: (siteCode: string, message: TrackerState, receivedAt: Date) => Promise<void>;
+  trackerState?: (
+    siteCode: string,
+    message: TrackerState,
+    receivedAt: Date,
+    retained: boolean,
+  ) => Promise<void>;
 }
 
-export type MessageHandler = (topic: string, payload: Buffer) => Promise<void>;
+/** `retained` vaut vrai pour un message rejoué par le broker à l'abonnement (drapeau MQTT `retain`). */
+export type MessageHandler = (topic: string, payload: Buffer, retained?: boolean) => Promise<void>;
 
 export function createMessageHandler(
   services: MessageServices,
   logger: FastifyBaseLogger,
   now: () => Date = () => new Date(),
 ): MessageHandler {
-  return async (topic, payload) => {
+  return async (topic, payload, retained = false) => {
     const receivedAt = now();
     const parsedTopic = parseTopic(topic);
     if (!parsedTopic.ok) {
@@ -81,17 +98,17 @@ export function createMessageHandler(
         }
         case "state": {
           const message = validate(ControlStateSchema);
-          if (message) await services.controlState?.(siteCode, message, receivedAt);
+          if (message) await services.controlState?.(siteCode, message, receivedAt, retained);
           break;
         }
         case "status": {
           const message = validate(DeviceStatusSchema);
-          if (message) await services.deviceStatus?.(siteCode, message, receivedAt);
+          if (message) await services.deviceStatus?.(siteCode, message, receivedAt, retained);
           break;
         }
         case "tracker-state": {
           const message = validate(TrackerStateSchema);
-          if (message) await services.trackerState?.(siteCode, message, receivedAt);
+          if (message) await services.trackerState?.(siteCode, message, receivedAt, retained);
           break;
         }
         case "setpoint":

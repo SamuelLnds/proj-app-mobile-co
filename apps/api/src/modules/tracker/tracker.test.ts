@@ -272,7 +272,7 @@ describe("messages tracker/state reçus par l'API", () => {
     const handle = createMessageHandler({ trackerState }, logger, () => at(1));
 
     await handle("solar/SITE01/tracker/state", Buffer.from(JSON.stringify(state(null))));
-    expect(trackerState).toHaveBeenCalledWith("SITE01", state(null), at(1));
+    expect(trackerState).toHaveBeenCalledWith("SITE01", state(null), at(1), false);
 
     await handle(
       "solar/SITE01/tracker/state",

@@ -1,10 +1,11 @@
 import {
+  DEVICE_OFFLINE_GRACE_S,
   DEVICE_SILENCE_TIMEOUT_S,
   MESSAGE_VERSION,
   type DeviceStatusValue,
 } from "@solar/contracts";
 import type { FastifyBaseLogger } from "fastify";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DeviceRow, DevicesRepository, DeviceUpdate } from "./repository";
 import { createDevicesService } from "./service";
 import { nextDeviceStatus, type DeviceEvent } from "./status";
@@ -47,7 +48,7 @@ function setup(status: DeviceStatusValue, lastSeenAt: Date | null = null) {
     findSilentOnline: async (before) =>
       device.status === "online" && device.lastSeenAt && device.lastSeenAt < before ? [device] : [],
   };
-  const logger = { warn: vi.fn(), info: vi.fn() } as unknown as FastifyBaseLogger;
+  const logger = { warn: vi.fn(), info: vi.fn(), error: vi.fn() } as unknown as FastifyBaseLogger;
   const alerts = { deviceOffline: vi.fn(async () => {}), deviceOnline: vi.fn(async () => {}) };
   // Connexion de l'API au broker, modifiable par les tests.
   const broker = { connected: true };
@@ -61,6 +62,15 @@ function setup(status: DeviceStatusValue, lastSeenAt: Date | null = null) {
 }
 
 const at = new Date("2026-11-26T10:00:00Z");
+
+// Le Last Will frais n'est appliqué qu'après `DEVICE_OFFLINE_GRACE_S` (#164) : minuteurs simulés.
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+const waitGracePeriod = () => vi.advanceTimersByTimeAsync(DEVICE_OFFLINE_GRACE_S * 1000);
 
 describe("suivi du statut de l'objet", () => {
   it("statut online : en ligne, dernière activité et version du firmware", async () => {
@@ -77,6 +87,7 @@ describe("suivi du statut de l'objet", () => {
     const before = new Date("2026-11-26T09:59:00Z");
     const { service, device, updates } = setup("online", before);
     await service.recordStatus("SITE01", { v: MESSAGE_VERSION, status: "offline" }, at);
+    await waitGracePeriod();
     expect(device.status).toBe("offline");
     expect(device.lastSeenAt).toBe(before);
     expect(updates[0]).not.toHaveProperty("lastSeenAt");
@@ -147,11 +158,94 @@ describe("broker en panne et objet hors ligne (#145)", () => {
     expect(alerts.deviceOffline).not.toHaveBeenCalled();
   });
 
-  it("le Last Will reste traité pendant que le client est déconnecté", async () => {
+  it("un Last Will reçu avant la perte du broker ne passe pas l'objet hors ligne", async () => {
     const { service, device, alerts, broker } = setup("online", at);
-    broker.connected = false;
     await service.recordStatus("SITE01", { v: MESSAGE_VERSION, status: "offline" }, at);
+    // Le broker s'arrête : il a publié le Last Will 8 ms avant de couper l'API.
+    broker.connected = false;
+    await waitGracePeriod();
+    expect(device.status).toBe("online");
+    expect(alerts.deviceOffline).not.toHaveBeenCalled();
+  });
+});
+
+describe("statut retained rejoué à l'abonnement (#164)", () => {
+  it("un offline retained ne passe pas un objet en ligne hors ligne et n'ouvre aucune alerte", async () => {
+    const { service, device, updates, alerts } = setup("online", at);
+    await service.recordStatus("SITE01", { v: MESSAGE_VERSION, status: "offline" }, at, true);
+    await waitGracePeriod();
+    expect(device.status).toBe("online");
+    expect(updates).toHaveLength(0);
+    expect(alerts.deviceOffline).not.toHaveBeenCalled();
+  });
+
+  it("un online retained ne résout pas l'alerte et ne change pas la dernière activité", async () => {
+    const { service, device, alerts } = setup("offline", at);
+    await service.recordStatus(
+      "SITE01",
+      { v: MESSAGE_VERSION, status: "online", firmwareVersion: "0.3.0" },
+      new Date(at.getTime() + 5000),
+      true,
+    );
+    expect(device).toMatchObject({ status: "offline", lastSeenAt: at, firmwareVersion: "0.3.0" });
+    expect(alerts.deviceOnline).not.toHaveBeenCalled();
+  });
+
+  it("un statut non retained (envoyé en direct par l'objet) est appliqué", async () => {
+    const { service, device, alerts } = setup("offline", at);
+    await service.recordStatus("SITE01", { v: MESSAGE_VERSION, status: "online" }, at, false);
+    expect(device.status).toBe("online");
+    expect(alerts.deviceOnline).toHaveBeenCalledOnce();
+  });
+});
+
+describe("délai de grâce du Last Will (#164)", () => {
+  const lastWill = { v: MESSAGE_VERSION, status: "offline" } as const;
+
+  it("sans perte du broker : l'objet n'est hors ligne qu'à l'issue du délai, avec l'alerte", async () => {
+    const { service, device, alerts } = setup("online", at);
+    await service.recordStatus("SITE01", lastWill, at);
+    await vi.advanceTimersByTimeAsync(DEVICE_OFFLINE_GRACE_S * 1000 - 1);
+    expect(device.status).toBe("online");
+    expect(alerts.deviceOffline).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(1);
     expect(device.status).toBe("offline");
+    expect(alerts.deviceOffline).toHaveBeenCalledExactlyOnceWith(SITE_ID);
+  });
+
+  it("perte du broker pendant le délai : Last Will abandonné, aucune alerte", async () => {
+    const { service, device, alerts, broker } = setup("online", at);
+    await service.recordStatus("SITE01", lastWill, at);
+    broker.connected = false;
+    await waitGracePeriod();
+    expect(device.status).toBe("online");
+    expect(alerts.deviceOffline).not.toHaveBeenCalled();
+  });
+
+  it("message de l'objet pendant le délai : Last Will abandonné, aucune alerte", async () => {
+    const { service, device, alerts } = setup("online", at);
+    await service.recordStatus("SITE01", lastWill, at);
+    await service.recordActivity(SITE_ID, new Date(at.getTime() + 500));
+    await waitGracePeriod();
+    expect(device.status).toBe("online");
+    expect(alerts.deviceOffline).not.toHaveBeenCalled();
+  });
+
+  it("statut online frais pendant le délai : Last Will abandonné, aucune alerte", async () => {
+    const { service, device, alerts } = setup("online", at);
+    await service.recordStatus("SITE01", lastWill, at);
+    await service.recordStatus("SITE01", { v: MESSAGE_VERSION, status: "online" }, at);
+    await waitGracePeriod();
+    expect(device.status).toBe("online");
+    expect(alerts.deviceOffline).not.toHaveBeenCalled();
+  });
+
+  it("deux Last Will successifs n'ouvrent qu'une alerte", async () => {
+    const { service, alerts } = setup("online", at);
+    await service.recordStatus("SITE01", lastWill, at);
+    await service.recordStatus("SITE01", lastWill, at);
+    await waitGracePeriod();
     expect(alerts.deviceOffline).toHaveBeenCalledOnce();
   });
 });
@@ -160,6 +254,7 @@ describe("alertes device_offline (séquence 4.4)", () => {
   it("le Last Will d'un objet en ligne ouvre l'alerte", async () => {
     const { service, alerts } = setup("online", at);
     await service.recordStatus("SITE01", { v: MESSAGE_VERSION, status: "offline" }, at);
+    await waitGracePeriod();
     expect(alerts.deviceOffline).toHaveBeenCalledExactlyOnceWith(SITE_ID);
     expect(alerts.deviceOnline).not.toHaveBeenCalled();
   });
@@ -167,6 +262,7 @@ describe("alertes device_offline (séquence 4.4)", () => {
   it("un second Last Will ne rouvre pas d'alerte", async () => {
     const { service, alerts } = setup("offline", at);
     await service.recordStatus("SITE01", { v: MESSAGE_VERSION, status: "offline" }, at);
+    await waitGracePeriod();
     expect(alerts.deviceOffline).not.toHaveBeenCalled();
   });
 

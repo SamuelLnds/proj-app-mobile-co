@@ -129,10 +129,10 @@ La consigne est validée deux fois : par l'API (droits de l'utilisateur, bornes,
 
 | Maillon | Choix | Résultat |
 |---|---|---|
-| Objet → broker | Last Will et message retained | Objet passé hors ligne moins d'une seconde après la déconnexion constatée par le broker (15 et 17 décembre) ; 65 s à 87 s par la seule détection de silence |
+| Objet → broker | Last Will et message retained | Objet passé hors ligne moins d'une seconde après la déconnexion constatée par le broker lors des essais des 15 et 17 décembre, avant l'ajout d'un délai de grâce de 2 s (voir 5.2) ; 65 s à 87 s par la seule détection de silence |
 | Broker | Mesures en QoS 0, toutes les 5 s (site) et 10 s (panneaux) | Écart médian de 5,01 s et 10,00 s ; 14,4 % de mesures du site manquantes (redémarrages de Wokwi), 1,5 % pour les panneaux |
 | Broker | TLS mutuel, certificat par objet | 7 vérifications sur 7 conformes (refus sans certificat, expiré, autre autorité, révoqué ; droits limités) |
-| API | Broker en panne distinct d'objet hors ligne | Plantage du broker : bandeau, aucune alerte en 78 s de panne. Arrêt propre : une fausse alerte (voir 5.2) |
+| API | Broker en panne distinct d'objet hors ligne | Plantage du broker : bandeau, aucune alerte en 78 s de panne. Arrêt propre et redémarrage : fausses alertes constatées le 17 décembre, corrigées depuis et vérifiées par des tests (voir 5.2) |
 | API | Fastify sur le VPS | Lectures : médiane de 4,7 à 29,4 ms, 95e centile sous 71 ms |
 | Base | TimescaleDB, rétention de 30 jours | 213 440 lignes de panneaux en 30 MB ; environ 30 MB par jour en fonctionnement continu |
 | App | Flux d'événements plutôt que l'interrogation seule | 289 ms de la publication au signal reçu ; 29 requêtes par minute au lieu d'environ 50 |
@@ -244,7 +244,7 @@ L'application est installée à partir d'une APK compilée en local sur un tél�
 |---|---|---|---|
 | Portée | Internet | Internet | Quelques mètres : incompatible avec un parc de plusieurs hectares supervisé à distance |
 | Envoi d'une consigne à l'objet | Immédiat : l'objet est abonné | L'objet doit interroger le serveur en boucle | Téléphone à proximité |
-| Détection d'une panne de l'objet | Last Will publié par le broker : **moins d'une seconde mesurée** entre la déconnexion vue par le broker et l'objet hors ligne | Attendre un silence : **65 à 87 s mesurées** sans Last Will | Perte de la liaison locale |
+| Détection d'une panne de l'objet | Last Will publié par le broker : **moins d'une seconde mesurée** entre la déconnexion vue par le broker et l'objet hors ligne, soit environ 2 s avec le délai de grâce ajouté depuis | Attendre un silence : **65 à 87 s mesurées** sans Last Will | Perte de la liaison locale |
 | Reprise après redémarrage | Message retained : l'objet retrouve la dernière consigne sans rien demander | L'objet doit la redemander | Non applicable |
 | Coût sur l'objet | Une connexion TLS gardée ouverte | Une poignée de main TLS par requête, lente sur l'ESP32 émulé (34 à plus de 60 s) | Faible |
 | Simulation dans Wokwi | Oui | Oui | Non |
@@ -316,7 +316,12 @@ Essais du 17 décembre 2026 sur le VPS, avec l'ESP32 de Wokwi en ligne et l'appl
 |:---:|:---:|
 | Plantage, 75 s après : objet en ligne, 1 alerte (batterie pleine) | Arrêt propre, 8 s après : objet hors ligne, 2 alertes |
 
-Le comportement prévu pour une panne du broker est donc vérifié pendant la panne, par l'essai de plantage et par le test "broker déconnecté : aucun objet hors ligne ni alerte, même après plus de 60 s de silence". Deux cas limites restent à traiter : le Last Will publié par un broker qui s'arrête proprement, et le statut retained périmé rejoué au redémarrage. La correction consiste, côté API, à ignorer un `offline` suivi de la perte du broker dans la seconde, et à ne tenir compte d'un statut retained reçu à la reconnexion qu'après confirmation par un message récent de l'objet.
+Le comportement prévu pour une panne du broker est donc vérifié pendant la panne, par l'essai de plantage et par le test "broker déconnecté : aucun objet hors ligne ni alerte, même après plus de 60 s de silence". Les essais ont toutefois révélé deux cas limites : le Last Will publié par un broker qui s'arrête proprement, et le statut retained périmé rejoué au redémarrage. Une correction côté API est en place, vérifiée par des tests ; elle n'a pas encore fait l'objet d'un nouvel essai en production. Elle repose sur deux règles :
+
+- un statut reçu avec le drapeau MQTT `retain`, c'est-à-dire rejoué par le broker à l'abonnement, ne change ni le statut de l'objet ni les alertes : seuls les messages frais de l'objet (statut publié en direct, mesures, état appliqué) et la règle de silence, qui reprend 60 s après la reconnexion, décident ;
+- un Last Will `offline` frais n'est appliqué qu'après un délai de grâce de 2 s ; il est abandonné si l'API perd sa connexion au broker pendant ce délai, ou si l'objet publie un message pendant ce délai.
+
+Le délai de détection d'un Last Will passe ainsi de moins d'une seconde à environ 2 s, contre une fausse alerte avec notification à chaque arrêt du broker.
 
 ### 5.3 Pannes prévues et leurs vérifications
 
@@ -329,7 +334,7 @@ Le comportement prévu pour une panne du broker est donc vérifié pendant la pa
 | L'objet redémarre | Il retrouve la dernière consigne, gardée par le broker | `setpoints.test.ts` : publication retained ; `run-device.test.ts` : réabonnement aux consignes à la connexion |
 | Message MQTT invalide | Ignoré et journalisé, côté API comme côté objet | `mqtt.test.ts` : "ignore et journalise un message invalide (JSON illisible, format invalide, topic inconnu) sans lever d'erreur" ; `run-device.test.ts` |
 | Base indisponible pendant un traitement | Erreur journalisée, le client MQTT continue | `mqtt.test.ts` : "journalise l'erreur d'un service sans la propager" |
-| Broker en panne | Aucune fausse alerte pendant la panne, bandeau dédié ; cas limites à l'arrêt propre et au redémarrage (5.2) | `devices.test.ts`, `broker-banner.test.tsx` ; essais en production |
+| Broker en panne | Aucune fausse alerte pendant la panne, bandeau dédié ; arrêt propre et redémarrage : correction en place, vérifiée par des tests (5.2) | `devices.test.ts`, `broker-banner.test.tsx` ; essais en production |
 | Broker injoignable pendant un enrôlement | Décision enregistrée, réponse 503, message dans l'app | `enrollment.test.ts`, `devices.test.tsx` |
 | Téléphone sans réseau | Copie locale avec sa date, pilotage désactivé | `supervision.test.tsx` : "affiche 'Hors ligne' et la date des données, seulement sans réseau" |
 | Horloge de l'objet décalée | Horodatage remplacé par l'heure de réception | `measurements.test.ts` : "remplace un horodatage trop décalé par l'heure de réception" |
@@ -400,7 +405,7 @@ Le journal de l'API montre aussi des robots à la recherche de fichiers sensible
 - **Wokwi émule l'ESP32 à environ la moitié du temps réel.** La poignée de main TLS y dure de 34 s à plus de 60 s avec la chaîne ECDSA P-384 servie par Caddy, contre 16 à 40 ms pour la connexion réseau elle-même ; la vérification de la chaîne RSA du broker ne prend que 0,6 s. Cela a imposé de vérifier le certificat de l'objet sur événement plutôt que périodiquement, et de servir l'API avec un certificat RSA, dont le gain dans Wokwi reste à confirmer.
 - **L'ESP32 ne publie qu'en QoS 0** : une consigne appliquée peut apparaître "sans réponse".
 - **La latence d'une consigne jusqu'à l'ESP32 varie de 1,5 à 9,5 s** dans Wokwi, contre 0,01 s avec le simulateur.
-- **Arrêt propre et redémarrage du broker** : une fausse alerte "objet hors ligne" est possible (section 5.2).
+- **Arrêt propre et redémarrage du broker** : les fausses alertes "objet hors ligne" constatées le 17 décembre sont corrigées côté API et vérifiées par des tests, mais pas encore par un nouvel essai en production (section 5.2). Le Last Will n'est plus appliqué qu'après un délai de grâce de 2 s.
 - **Aucune file de messages sur l'objet**, ni mesure d'énergie, ni mise à jour à distance.
 - **Les notifications push** demandent une APK compilée et un projet Firebase.
 
@@ -419,7 +424,7 @@ Le journal de l'API montre aussi des robots à la recherche de fichiers sensible
 
 1. **Publier en QoS 1 depuis l'objet**, avec un autre client MQTT dans le firmware. C'est la limite la plus visible pour l'exploitant : un résultat de consigne perdu ressemble à une panne.
 2. **Ajouter une file locale de mesures** sur l'objet, renvoyée à la reconnexion, pour un historique sans trou après une coupure.
-3. **Fiabiliser la présence de l'objet autour d'un redémarrage du broker** : ignorer un Last Will suivi de la perte du broker, et confirmer un statut retained rejoué par un message récent de l'objet.
+3. **Confirmer en production la présence de l'objet autour d'un redémarrage du broker** : la correction (statut retained rejoué ignoré, Last Will frais appliqué après un délai de grâce de 2 s et abandonné si le broker est perdu entre-temps) est en place et vérifiée par des tests ; un nouvel essai d'arrêt et de redémarrage du broker sur le VPS reste à faire.
 4. **Mettre à jour le firmware à distance**, par une OTA signée : sans elle, corriger une faille sur un parc réel demande d'intervenir sur chaque objet.
 
 ---
@@ -617,13 +622,11 @@ Analyse locale, l'APK n'ayant été envoyée à aucun service extérieur.
 
 ## Annexe — Preuves archivées
 
-Les journaux et rapports cités sont conservés dans le dossier [`preuves/`](preuves/) du dépôt, adresses IP masquées.
+Le code, la conception et le journal du projet sont consultables dans le dépôt : [https://github.com/SamuelLnds/proj-app-mobile-co](https://github.com/SamuelLnds/proj-app-mobile-co). Les journaux et rapports cités dans ce dossier sont archivés, adresses IP masquées, dans le dossier [https://github.com/SamuelLnds/proj-app-mobile-co/tree/main/docs/preuves](https://github.com/SamuelLnds/proj-app-mobile-co/tree/main/docs/preuves).
 
-| Fichier | Contenu | Sections |
-|---|---|---|
-| [`indicateurs-2026-12-15.txt`](preuves/indicateurs-2026-12-15.txt) | Rapport `pnpm perf:report` de la session du 15 décembre : consignes, régularité des mesures, détections hors ligne, alertes, volume, temps de réponse | P1 2.3, 4.2, 6.2 |
-| [`last-will-2026-12-17.txt`](preuves/last-will-2026-12-17.txt) | Déconnexions de l'ESP32 vues par le broker et passages hors ligne journalisés par l'API | P1 5.1, 5.3 |
-| [`broker-coupures-2026-12-17.txt`](preuves/broker-coupures-2026-12-17.txt) | Journaux de l'API et du broker pendant les deux coupures du broker | P1 5.2 |
-| [`requetes-app-sse-2026-12-17.txt`](preuves/requetes-app-sse-2026-12-17.txt) | Requêtes de l'application pendant 5 minutes, flux d'événements ouvert | P1 3.7 |
-| [`gitleaks-2026-12-17.txt`](preuves/gitleaks-2026-12-17.txt) | Recherche de secrets sur tout l'historique du dépôt | P2 3 |
-| Captures `*.png` | Écrans du téléphone de test pendant les essais du 17 décembre | P1 2.2, 3.2, 4.3, 5.2 |
+- `indicateurs-2026-12-15.txt` : rapport `pnpm perf:report` de la session du 15 décembre (consignes, régularité des mesures, détections hors ligne, alertes, volume, temps de réponse).
+- `last-will-2026-12-17.txt` : déconnexions de l'ESP32 vues par le broker et passages hors ligne journalisés par l'API.
+- `broker-coupures-2026-12-17.txt` : journaux de l'API et du broker pendant les deux coupures du broker.
+- `requetes-app-sse-2026-12-17.txt` : requêtes de l'application pendant 5 minutes, flux d'événements ouvert.
+- `gitleaks-2026-12-17.txt` : recherche de secrets sur tout l'historique du dépôt.
+- Captures `*.png` : écrans du téléphone de test pendant les essais du 17 décembre.

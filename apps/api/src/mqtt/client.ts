@@ -31,7 +31,7 @@ export type ConnectFn = (url: string, options: IClientOptions) => MqttClient;
 
 export function createMqttClient(
   settings: MqttSettings,
-  onMessage: (topic: string, payload: Buffer) => void,
+  onMessage: (topic: string, payload: Buffer, retained: boolean) => void,
   logger: FastifyBaseLogger,
   connect: ConnectFn = mqtt.connect,
 ): ApiMqttClient {
@@ -54,7 +54,9 @@ export function createMqttClient(
   client.on("reconnect", () => logger.warn({ broker: host }, "Reconnexion au broker MQTT"));
   client.on("offline", () => logger.warn({ broker: host }, "Broker MQTT injoignable"));
   client.on("error", (error) => logger.error({ err: error }, "Erreur du client MQTT"));
-  client.on("message", (topic, payload) => onMessage(topic, payload));
+  // `packet.retain` n'est vrai que pour un message rejoué par le broker à l'abonnement : un
+  // message publié avec `retain` et livré à un abonné déjà connecté arrive avec `retain` à faux.
+  client.on("message", (topic, payload, packet) => onMessage(topic, payload, packet.retain));
 
   return {
     isConnected: () => client.connected,

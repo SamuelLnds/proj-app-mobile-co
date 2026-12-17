@@ -196,6 +196,7 @@ M2 (données) et M8 (interface) avancent en parallèle après le socle ; M3 et M
 | #150 | Firmware : enrôlement sans poignée de main TLS à chaque requête | M9 | firmware, infra, docs |
 
 | #152 | Simulation : production du site et des panneaux pilotée par l'ensoleillement | Livraison | firmware, simulator |
+| #164 | API : statut retained et Last Will d'un broker qui s'arrête sans fausse alerte | Livraison | api |
 
 ---
 
@@ -1521,6 +1522,28 @@ Environ une minute s'écoule entre l'acceptation par l'exploitant et la mise en 
 - [x] README du firmware et suivi de D041 à jour ; les scénarios de pilotage qui supposent un potentiomètre à 0 % le disent toujours explicitement.
 
 **Dépend de :** [#152](#152--simulation--production-du-site-et-des-panneaux-pilotée-par-lensoleillement) · **Références :** [D041](../journal/decisions/D041-production-par-ensoleillement.md)
+
+### #164 · API : statut retained et Last Will d'un broker qui s'arrête sans fausse alerte
+
+**Labels :** `bug`, `area:api`, `priority:core`
+
+**Contexte :** l'essai en production du 17 décembre 2026 montre deux cas où une coupure du broker produit encore une fausse alerte `device_offline` (avec notification) malgré #145. (1) Arrêt propre du broker : Mosquitto publie le Last Will des clients encore connectés avant de fermer ; l'API reçoit `offline` 8 ms avant de perdre sa propre connexion. (2) Redémarrage du broker : au réabonnement, le broker rejoue les messages retained sauvegardés, dont un `offline` périmé (l'objet était en ligne) ; symétriquement, un `online` retained rejoué peut fermer une alerte avant la vraie reconnexion de l'objet.
+
+**À faire :**
+- API : un message `status` reçu avec le drapeau MQTT `retain` (message rejoué à l'abonnement) ne change ni le statut de l'objet ni les alertes ; il peut seulement mettre à jour `firmwareVersion`. Le drapeau est transmis par le client MQTT jusqu'au traitement du message. Un message retained rejoué de l'état appliqué ou du suiveur n'est pas non plus un signe de vie de l'objet.
+- API : un `offline` frais (non retained) n'est appliqué qu'après un délai de grâce `DEVICE_OFFLINE_GRACE_S`. Il est abandonné (et journalisé) si la connexion de l'API au broker est perdue pendant ce délai, ou si l'objet publie un message frais (statut, mesure, état appliqué) pendant ce délai. Le délai de détection d'un Last Will devient donc environ `DEVICE_OFFLINE_GRACE_S`.
+- Mettre à jour la conception : diagramme d'états de l'objet et règles d'alerte (`02-uml.md`), constantes et topic `status` (`03-cartographie-technique.md`), dossier de projet.
+
+**Critères d'acceptation :**
+- [ ] Un statut `offline` retained rejoué à l'abonnement ne passe pas un objet en ligne hors ligne et n'ouvre aucune alerte (test).
+- [ ] Un statut `online` retained rejoué ne résout pas une alerte `device_offline` (test).
+- [ ] Un `offline` frais suivi de la perte de la connexion au broker dans le délai de grâce n'ouvre aucune alerte (test).
+- [ ] Un `offline` frais suivi d'un message de l'objet dans le délai de grâce n'ouvre aucune alerte (test).
+- [ ] Un `offline` frais sans perte du broker passe l'objet hors ligne et ouvre l'alerte à l'issue du délai de grâce (test, minuteurs simulés).
+- [ ] Le client MQTT transmet le drapeau `retain` des messages reçus (test).
+- [ ] Conception et dossier de projet à jour ; lint, types et tests passent.
+
+**Dépend de :** [#145](#145--robustesse--distinguer-broker-en-panne-et-objet-hors-ligne) · **Références :** [UML, séquence 4.4 et diagramme 5.2](02-uml.md), [Cartographie, sections 5 et 8](03-cartographie-technique.md)
 
 ## 11. Ajouts suite au changement de broker
 

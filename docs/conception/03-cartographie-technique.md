@@ -218,7 +218,7 @@ apps/api/src/
 │   ├── panels/
 │   ├── history/              # Courbes agrégées des sites et des panneaux (routes .../measurements)
 │   ├── measurements/         # Enregistrement des mesures reçues (sans route)
-│   ├── devices/              # Statut des objets : service.ts, repository.ts, status.ts (diagramme 5.2 de 02-uml.md, sans route) ; le silence n'est évalué que broker connecté (#145)
+│   ├── devices/              # Statut des objets : service.ts, repository.ts, status.ts (diagramme 5.2 de 02-uml.md, sans route) ; le silence n'est évalué que broker connecté (#145) ; statut retained ignoré et Last Will différé de `DEVICE_OFFLINE_GRACE_S` (#164)
 │   ├── setpoints/
 │   ├── tracker/              # Commandes d'orientation (bonus #59) : routes.ts, service.ts, repository.ts, states.ts (dernier état du suiveur, en mémoire)
 │   ├── alerts/               # engine.ts (règles de la section 6 de 02-uml.md, ouverture et résolution des alertes), routes.ts, service.ts, repository.ts
@@ -399,7 +399,7 @@ Un seul mécanisme, le push Expo ([D030](../journal/decisions/D030-notifications
 | `solar/{siteCode}/panels/{panelCode}/measurements` | Simulateur | API | 0 | non | Toutes les 10 s par panneau |
 | `solar/{siteCode}/setpoint` | API | Objet | 1 | **oui** | À chaque consigne |
 | `solar/{siteCode}/state` | Objet | API | 1 | **oui** | À la réception d'une consigne et à chaque changement de l'état appliqué |
-| `solar/{siteCode}/status` | Objet (et broker via Last Will) | API | 1 | **oui** | À la connexion ; Last Will à la déconnexion brutale |
+| `solar/{siteCode}/status` | Objet (et broker via Last Will) | API | 1 | **oui** | À la connexion ; Last Will à la déconnexion brutale. L'API ignore le statut reçu avec le drapeau `retain` (rejoué à l'abonnement) et n'applique un `offline` frais qu'après `DEVICE_OFFLINE_GRACE_S` (#164) |
 | `solar/{siteCode}/tracker/command` | API | Objet | 1 | **oui** | À chaque commande d'orientation (bonus #59, [D038](../journal/decisions/D038-rotation-des-panneaux.md)) |
 | `solar/{siteCode}/tracker/state` | Objet | API | 1 | **oui** | À la réception d'une commande, puis dès que l'angle s'écarte de 5° du dernier publié |
 
@@ -658,6 +658,7 @@ Définies dans `packages/contracts/src/constants.ts`. Les valeurs propres au fir
 | `PANEL_MEASUREMENT_PERIOD_S` | 10 | Simulateur |
 | `SETPOINT_RESPONSE_TIMEOUT_S` | 30 | API (planificateur) |
 | `DEVICE_SILENCE_TIMEOUT_S` | 60 | API (planificateur) |
+| `DEVICE_OFFLINE_GRACE_S` | 2 | API (délai de grâce d'un Last Will `offline`, #164) |
 | `PANEL_NO_DATA_TIMEOUT_S` | 60 | API (statut des panneaux) |
 | `MAX_CLOCK_DRIFT_S` | 300 | API (validation de l'horodatage) |
 | `BATTERY_TIME_FACTOR` | 60 | Objet |
