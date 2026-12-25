@@ -6,10 +6,10 @@
     "@expo-google-fonts/red-hat-display": "^0.4.1",
     "@expo-google-fonts/red-hat-mono": "^0.4.1",
     "@expo-google-fonts/red-hat-text": "^0.4.1",
-    "@react-native-community/netinfo": "12.0.1",
+    "@react-native-community/netinfo": "12.1.2",
     "@react-three/fiber": "9.8.2",
     "@solar/contracts": "workspace:*",
-    "@tanstack/react-query": "^5.108.4",
+    "@tanstack/react-query": "^5.108.9",
     "expo": "~58.0.23",
     "expo-asset": "~58.0.21",
     "expo-build-properties": "~58.0.12",
@@ -34,14 +34,14 @@
     "react-native-safe-area-context": "~5.11.1",
     "react-native-screens": "~4.30.1",
     "react-native-svg": "15.16.0",
-    "three": "0.187.0"
+    "three": "0.188.0"
   },
   "devDependencies": {
     "@testing-library/react-native": "^14.1.1",
     "@types/jest": "^30.0.0",
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "@types/react": "~19.3.0",
-    "@types/three": "0.187.0",
+    "@types/three": "0.188.0",
     "jest": "^30.5.2",
     "jest-expo": "^58.0.14",
     "react-test-renderer": "^19.3.1"
