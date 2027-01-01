@@ -12,15 +12,15 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@peculiar/x509": "^3.1.0",
+    "@peculiar/x509": "^3.1.1",
     "@solar/contracts": "workspace:*",
-    "mqtt": "^5.17.0",
+    "mqtt": "^5.18.1",
     "reflect-metadata": "^0.2.2",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/node": "^26.6.11",
-    "tsx": "^4.23.15",
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.18",
     "vitest": "^5.1.2"
   }
 }
